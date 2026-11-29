@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../services/image_loader_io.dart';
 
@@ -12,6 +13,8 @@ final Map<String, Uint8List?> _logoCache = {};
 /// Bei leerem favicon wird auf die Domain der Stream-URL oder der Homepage ausgewichen.
 /// Alle Logos werden konsistent quadratisch mit abgerundeten Ecken dargestellt
 /// (BoxFit.cover, damit runde Logos die Fläche ausfüllen und nicht drum herum stehen).
+/// Bilder unter [minLogoSize] px werden nicht akzeptiert, um unscharfe
+/// Hochskalierungen kleiner Favicons zu vermeiden.
 class Mib2StationLogo extends StatefulWidget {
   final String faviconUrl;
   final String homepageUrl;
@@ -30,6 +33,10 @@ class Mib2StationLogo extends StatefulWidget {
 
   /// Mindestauflösung für geladene Logos (in px).
   static const double minLogoSize = 500;
+
+  /// Unter dieser Bildbreite/Höhe wird ein Favicon als zu klein angesehen
+  /// und stattdessen das Fallback-Icon angezeigt.
+  static const double tooSmallThreshold = 200;
 
   @override
   State<Mib2StationLogo> createState() => _Mib2StationLogoState();
@@ -103,12 +110,31 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     if (_logoCache.length > 400) {
       _logoCache.clear();
     }
-    _logoCache[_cacheKey] = loaded;
+
+    // Prüfe Bildgröße: Zu kleine Bilder werden nicht akzeptiert, um
+    // unscharfe Hochskalierungen kleiner Favicons zu vermeiden.
+    Uint8List? usableBytes;
+    if (loaded != null) {
+      try {
+        final codec = await ui.instantiateImageCodec(loaded);
+        final frame = await codec.getNextFrame();
+        final img = frame.image;
+        if (img.width >= Mib2StationLogo.tooSmallThreshold.round() &&
+            img.height >= Mib2StationLogo.tooSmallThreshold.round()) {
+          usableBytes = loaded;
+        }
+        img.dispose();
+      } catch (_) {
+        usableBytes = null;
+      }
+    }
+
+    _logoCache[_cacheKey] = usableBytes;
 
     if (!mounted) return;
     setState(() {
-      _bytes = loaded;
-      _failed = loaded == null;
+      _bytes = usableBytes;
+      _failed = usableBytes == null;
       _loading = false;
     });
   }

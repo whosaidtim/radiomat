@@ -495,6 +495,27 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     }
   }
 
+  /// Bearbeitet einen vorhandenen (API-)Sender: Name und Logo können
+  /// überschrieben werden. Die Änderung wird als Override gespeichert und
+  /// hat beim Anzeigen Vorrang vor den Original-API-Daten.
+  Future<void> _editStation(RadioStation station) async {
+    final ambient = context.read<AmbientProvider>();
+    final customService = context.read<CustomStationsService>();
+
+    // Bestehende Überride laden, falls vorhanden, sonst Original als Basis
+    final existingOverride = customService.getOverride(station.stationUuid);
+    final base = existingOverride ?? station;
+
+    final updated = await showCustomStationDialog(
+      context,
+      accentColor: ambient.colors.primary,
+      existing: base,
+    );
+    if (updated != null) {
+      await customService.setOverride(updated);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
@@ -685,7 +706,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
         return _buildCustomStationsList(ambient, player, customStations);
       case _StationViewLevel.stations:
       case _StationViewLevel.globalSearch:
-        return _buildStationList(ambient, player);
+        return _buildStationList(ambient, player, customStations);
     }
   }
 
@@ -926,7 +947,8 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   }
 
   Widget _buildStationList(
-      AmbientProvider ambient, RadioPlayerService player) {
+      AmbientProvider ambient, RadioPlayerService player,
+      CustomStationsService customStations) {
     if (_stations.isEmpty) {
       return const Center(
         child: Text(
@@ -960,6 +982,10 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
         final station = _stations[index];
         final isCurrent =
             player.currentStation?.stationUuid == station.stationUuid;
+        // Effektive Werte: Überschreibungen (Name, Logo) haben Vorrang
+        final displayName = customStations.effectiveName(station);
+        final displayLogo = customStations.effectiveLogo(station);
+        final displayFavicon = customStations.effectiveFavicon(station);
         final subtitleParts = <String>[
           if (station.country.isNotEmpty) station.country,
           if (station.state.isNotEmpty) station.state,
@@ -971,14 +997,15 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: Mib2StationLogo(
-              faviconUrl: station.favicon,
+              faviconUrl: displayFavicon,
               homepageUrl: station.homepage,
-              customLogoBase64: station.customLogoBase64,
+              streamUrl: station.urlResolved,
+              customLogoBase64: displayLogo,
               size: 40,
             ),
           ),
           title: Text(
-            station.name,
+            displayName,
             style: TextStyle(
               color: isCurrent ? ambient.colors.primary : Colors.white,
               fontSize: 15,
@@ -995,10 +1022,21 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                   overflow: TextOverflow.ellipsis,
                 )
               : null,
-          trailing: Icon(
-            isCurrent ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
-            color: isCurrent ? ambient.colors.primary : Colors.grey.shade400,
-            size: 24,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: const Icon(
+                    Icons.edit_outlined, color: Colors.white70, size: 20),
+                tooltip: 'Bearbeiten',
+                onPressed: () => _editStation(station),
+              ),
+              Icon(
+                isCurrent ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
+                color: isCurrent ? ambient.colors.primary : Colors.grey.shade400,
+                size: 24,
+              ),
+            ],
           ),
           onTap: () => _playAndReturn(station),
         );

@@ -11,6 +11,8 @@ class RadiomatExport {
   final List<AmbientPreset> customPresets;
   final List<FavoritesPage> favoritesPages;
   final List<RadioStation> customStations;
+  /// Überschreibungen bestehender Sender (Name, Logo) pro stationUuid.
+  final List<RadioStation> stationOverrides;
   final String activeThemeId;
   final Map<String, dynamic> settings;
 
@@ -20,6 +22,7 @@ class RadiomatExport {
     this.customPresets = const [],
     required this.favoritesPages,
     this.customStations = const [],
+    this.stationOverrides = const [],
     this.activeThemeId = 'mib2',
     this.settings = const {},
   });
@@ -31,6 +34,7 @@ class RadiomatExport {
       'customPresets': customPresets.map((p) => p.toJson()).toList(),
       'favoritesPages': favoritesPages.map((p) => p.toJson()).toList(),
       'customStations': customStations.map((s) => s.toJson()).toList(),
+      'stationOverrides': stationOverrides.map((s) => s.toJson()).toList(),
       'activeThemeId': activeThemeId,
       'settings': settings,
     };
@@ -52,6 +56,11 @@ class RadiomatExport {
               .toList() ??
           [FavoritesPage()],
       customStations: (json['customStations'] as List<dynamic>?)
+              ?.map((s) => RadioStation.fromJson(s as Map<String, dynamic>)
+                  .copyWith(isCustom: true))
+              .toList() ??
+          const [],
+      stationOverrides: (json['stationOverrides'] as List<dynamic>?)
               ?.map((s) => RadioStation.fromJson(s as Map<String, dynamic>)
                   .copyWith(isCustom: true))
               .toList() ??

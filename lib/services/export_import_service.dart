@@ -19,6 +19,7 @@ class ExportImportService {
     List<AmbientPreset> customPresets = const [],
     required List<FavoritesPage> favoritesPages,
     List<RadioStation> customStations = const [],
+    List<RadioStation> stationOverrides = const [],
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) {
@@ -27,6 +28,7 @@ class ExportImportService {
       customPresets: customPresets,
       favoritesPages: favoritesPages,
       customStations: customStations,
+      stationOverrides: stationOverrides,
       activeThemeId: activeThemeId,
       settings: settings,
     );
@@ -51,6 +53,7 @@ class ExportImportService {
     List<AmbientPreset> customPresets = const [],
     required List<FavoritesPage> favoritesPages,
     List<RadioStation> customStations = const [],
+    List<RadioStation> stationOverrides = const [],
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) async {
@@ -59,6 +62,7 @@ class ExportImportService {
       customPresets: customPresets,
       favoritesPages: favoritesPages,
       customStations: customStations,
+      stationOverrides: stationOverrides,
       activeThemeId: activeThemeId,
       settings: settings,
     );
@@ -117,6 +121,7 @@ class ExportImportService {
     await favoritesService.importPages(data.favoritesPages);
     if (customStationsService != null) {
       await customStationsService.importStations(data.customStations);
+      customStationsService.importOverrides(data.stationOverrides);
     }
     if (settingsService != null &&
         data.settings['displayConfig'] is Map<String, dynamic>) {

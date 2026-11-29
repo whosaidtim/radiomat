@@ -4,12 +4,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/radio_station.dart';
 
 /// Verwaltet benutzerdefinierte Radiosender inklusive lokalem Persistieren.
+///
+/// Zusätzlich können vorhandene Sender (aus der radio-browser.info API)
+/// überschrieben werden: Der Nutzer kann einen neuen Sendernamen und ein
+/// eigenes Logo vergeben. Diese Überschreibungen werden pro [stationUuid]
+/// gespeichert und haben beim Anzeigen Vorrang vor den API-Daten.
 class CustomStationsService extends ChangeNotifier {
   static const String _prefsKey = 'radiomat_custom_stations';
+  static const String _overridesKey = 'radiomat_station_overrides';
 
   List<RadioStation> _stations = [];
 
   List<RadioStation> get stations => List.unmodifiable(_stations);
+
+  Map<String, RadioStation> _overrides = {};
 
   CustomStationsService() {
     _load();
@@ -44,6 +52,60 @@ class CustomStationsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Gibt die überschriebene Version eines Senders zurück, falls vorhanden.
+  RadioStation? getOverride(String stationUuid) => _overrides[stationUuid];
+
+  /// Gibt den effektiven Namen für einen Sender zurück (Override > Original).
+  String effectiveName(RadioStation station) {
+    final override = _overrides[station.stationUuid];
+    if (override != null && override.name.isNotEmpty) {
+      return override.name;
+    }
+    return station.name;
+  }
+
+  /// Gibt das effektive Logo für einen Sender zurück (Override > Original).
+  String effectiveLogo(RadioStation station) {
+    final override = _overrides[station.stationUuid];
+    if (override != null && override.customLogoBase64.isNotEmpty) {
+      return override.customLogoBase64;
+    }
+    return station.customLogoBase64;
+  }
+
+  /// Gibt das effektive favicon für einen Sender zurück (Override > Original).
+  String effectiveFavicon(RadioStation station) {
+    final override = _overrides[station.stationUuid];
+    if (override != null && override.favicon.isNotEmpty) {
+      return override.favicon;
+    }
+    return station.favicon;
+  }
+
+  /// Setzt eine Sender-Überschreibung (Name und/ oder Logo).
+  Future<void> setOverride(RadioStation station) async {
+    _overrides[station.stationUuid] = station.copyWith(isCustom: true);
+    await _saveOverrides();
+    notifyListeners();
+  }
+
+  /// Entfernt eine Sender-Überschreibung (kehrt zu den Original-Daten zurück).
+  Future<void> removeOverride(String stationUuid) async {
+    _overrides.remove(stationUuid);
+    await _saveOverrides();
+    notifyListeners();
+  }
+
+  Future<bool> importOverrides(List<RadioStation> importedOverrides) async {
+    if (importedOverrides.isEmpty) return false;
+    _overrides = {
+      for (final s in importedOverrides) s.stationUuid: s.copyWith(isCustom: true),
+    };
+    await _saveOverrides();
+    notifyListeners();
+    return true;
+  }
+
   Future<void> _save() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -51,6 +113,16 @@ class CustomStationsService extends ChangeNotifier {
       await prefs.setString(_prefsKey, json.encode(data));
     } catch (e) {
       debugPrint('CustomStations-Speicherfehler: $e');
+    }
+  }
+
+  Future<void> _saveOverrides() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final data = _overrides.values.map((s) => s.toJson()).toList();
+      await prefs.setString(_overridesKey, json.encode(data));
+    } catch (e) {
+      debugPrint('Station-Override-Speicherfehler: $e');
     }
   }
 
@@ -66,6 +138,16 @@ class CustomStationsService extends ChangeNotifier {
             .toList();
         notifyListeners();
       }
+      final overridesRaw = prefs.getString(_overridesKey);
+      if (overridesRaw != null) {
+        final list = json.decode(overridesRaw) as List<dynamic>;
+        _overrides = {};
+        for (final e in list) {
+          final s = RadioStation.fromJson(e as Map<String, dynamic>);
+          _overrides[s.stationUuid] = s.copyWith(isCustom: true);
+        }
+      }
+      notifyListeners();
     } catch (e) {
       debugPrint('CustomStations-Ladefehler: $e');
     }
