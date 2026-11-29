@@ -1,0 +1,106 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:file_picker/file_picker.dart';
+import '../models/radiomat_export.dart';
+import '../models/ambient_colors.dart';
+import '../models/favorites_page.dart';
+import 'ambient_provider.dart';
+import 'favorites_service.dart';
+import 'file_writer_stub.dart' if (dart.library.io) 'file_writer_io.dart';
+
+/// Service für den Export und Import von .radiomat-Dateien.
+class ExportImportService {
+  /// Exportiert die aktuelle Konfiguration als .radiomat-JSON-String.
+  static String exportToJson({
+    required AmbientColors ambientColors,
+    required List<FavoritesPage> favoritesPages,
+    String activeThemeId = 'mib2',
+    Map<String, dynamic> settings = const {},
+  }) {
+    final export = RadiomatExport(
+      ambientColors: ambientColors,
+      favoritesPages: favoritesPages,
+      activeThemeId: activeThemeId,
+      settings: settings,
+    );
+    const encoder = JsonEncoder.withIndent('  ');
+    return encoder.convert(export.toJson());
+  }
+
+  /// Parst einen .radiomat-JSON-String.
+  static RadiomatExport? parseImport(String jsonString) {
+    try {
+      final data = json.decode(jsonString) as Map<String, dynamic>;
+      return RadiomatExport.fromJson(data);
+    } catch (e) {
+      debugPrint('Import-Fehler: $e');
+      return null;
+    }
+  }
+
+  /// Speichert die Exportdaten als .radiomat-Datei über den File-Picker.
+  static Future<bool> exportToFile({
+    required AmbientColors ambientColors,
+    required List<FavoritesPage> favoritesPages,
+    String activeThemeId = 'mib2',
+    Map<String, dynamic> settings = const {},
+  }) async {
+    final jsonStr = exportToJson(
+      ambientColors: ambientColors,
+      favoritesPages: favoritesPages,
+      activeThemeId: activeThemeId,
+      settings: settings,
+    );
+    final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+
+    try {
+      final result = await FilePicker.platform.saveFile(
+        dialogTitle: 'Radiomat-Konfiguration exportieren',
+        fileName: 'radiomat_config.radiomat',
+        type: FileType.custom,
+        allowedExtensions: ['radiomat'],
+        bytes: bytes,
+      );
+      if (result != null && !kIsWeb) {
+        await writeFileBytes(result, bytes);
+      }
+      return result != null;
+    } catch (e) {
+      debugPrint('Export-Fehler: $e');
+      return false;
+    }
+  }
+
+  /// Lädt eine .radiomat-Datei über den File-Picker und gibt die
+  /// geparsten Daten zurück.
+  static Future<RadiomatExport?> importFromFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Radiomat-Konfiguration importieren',
+        type: FileType.custom,
+        allowedExtensions: ['radiomat'],
+        withData: true,
+      );
+      if (result != null && result.files.isNotEmpty) {
+        final bytes = result.files.first.bytes;
+        if (bytes != null) {
+          final jsonStr = utf8.decode(bytes);
+          return parseImport(jsonStr);
+        }
+      }
+    } catch (e) {
+      debugPrint('Import-Fehler: $e');
+    }
+    return null;
+  }
+
+  /// Wendet importierte Daten auf die Services an.
+  static Future<void> applyImport(
+    RadiomatExport data,
+    AmbientProvider ambientProvider,
+    FavoritesService favoritesService,
+  ) async {
+    await ambientProvider.importColors(data.ambientColors);
+    await favoritesService.importPages(data.favoritesPages);
+  }
+}

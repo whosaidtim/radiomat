@@ -1,0 +1,381 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import '../../models/ambient_colors.dart';
+import '../../services/ambient_provider.dart';
+import '../../services/favorites_service.dart';
+import '../../services/export_import_service.dart';
+
+/// Einstellungsseite mit Ambientebeleuchtungs-Farben, Presets,
+/// Color-Picker und Export/Import.
+class Mib2SettingsView extends StatelessWidget {
+  final VoidCallback? onBack;
+
+  const Mib2SettingsView({super.key, this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    final ambient = context.watch<AmbientProvider>();
+
+    return Column(
+      children: [
+        // Kopfzeile
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Einstellungen',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.arrow_back,
+                    color: ambient.colors.primary),
+                onPressed: onBack,
+              ),
+            ],
+          ),
+        ),
+        Container(
+          height: 2,
+          color: ambient.colors.primary,
+        ),
+
+        // Inhalt
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // Ambientebeleuchtung
+              const Text(
+                'Ambientebeleuchtung',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Farbe 1
+              _ColorRow(
+                label: 'Farbe 1 (Hauptfarbe)',
+                color: ambient.colors.primary,
+                onColorChanged: (c) => ambient.setPrimary(c),
+              ),
+              const SizedBox(height: 8),
+
+              // Farbe 2
+              _ColorRow(
+                label: 'Farbe 2 (Akzentfarbe)',
+                color: ambient.colors.accent,
+                onColorChanged: (c) => ambient.setAccent(c),
+              ),
+              const SizedBox(height: 16),
+
+              // Presets
+              const Text(
+                'Presets',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: ambientPresets.map((preset) {
+                  final isActive =
+                      ambient.colors.primary.toARGB32() == preset.primary.toARGB32() &&
+                      ambient.colors.accent.toARGB32() == preset.accent.toARGB32();
+                  return _PresetChip(
+                    preset: preset,
+                    isActive: isActive,
+                    onTap: () => ambient.applyPreset(preset),
+                  );
+                }).toList(),
+              ),
+
+              const SizedBox(height: 24),
+              Divider(color: ambient.colors.primary.withAlpha(64)),
+              const SizedBox(height: 16),
+
+              // Favoriten-Seiten verwalten
+              const Text(
+                'Favoriten-Seiten',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Consumer<FavoritesService>(
+                builder: (context, fav, _) {
+                  return Row(
+                    children: [
+                      Text(
+                        '${fav.pageCount} Seiten',
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 14),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline,
+                            color: Colors.red),
+                        onPressed: fav.pageCount > 1
+                            ? () => fav.removeLastPage()
+                            : null,
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.add_circle_outline,
+                            color: ambient.colors.primary),
+                        onPressed: fav.pageCount < FavoritesService.maxPages
+                            ? () => fav.addPage()
+                            : null,
+                      ),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 24),
+              Divider(color: ambient.colors.primary.withAlpha(64)),
+              const SizedBox(height: 16),
+
+              // Export / Import
+              const Text(
+                'Konfiguration',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.upload_file),
+                      label: const Text('Exportieren (.radiomat)'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ambient.colors.primary,
+                        side: BorderSide(color: ambient.colors.primary),
+                      ),
+                      onPressed: () => _export(context),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.download),
+                      label: const Text('Importieren'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ambient.colors.accent,
+                        side: BorderSide(color: ambient.colors.accent),
+                      ),
+                      onPressed: () => _import(context),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _export(BuildContext context) async {
+    final ambient = context.read<AmbientProvider>();
+    final favorites = context.read<FavoritesService>();
+    final success = await ExportImportService.exportToFile(
+      ambientColors: ambient.colors,
+      favoritesPages: favorites.pages,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(success
+              ? 'Konfiguration erfolgreich exportiert'
+              : 'Export abgebrochen'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _import(BuildContext context) async {
+    final data = await ExportImportService.importFromFile();
+    if (data != null && context.mounted) {
+      final ambient = context.read<AmbientProvider>();
+      final favorites = context.read<FavoritesService>();
+      await ExportImportService.applyImport(data, ambient, favorites);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Konfiguration erfolgreich importiert'),
+          ),
+        );
+      }
+    }
+  }
+}
+
+class _ColorRow extends StatelessWidget {
+  final String label;
+  final Color color;
+  final ValueChanged<Color> onColorChanged;
+
+  const _ColorRow({
+    required this.label,
+    required this.color,
+    required this.onColorChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: () => _showColorPicker(context),
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: Colors.white24),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+          ),
+        ),
+        // Hex-Anzeige
+        Text(
+          '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+          style: const TextStyle(
+            color: Colors.grey,
+            fontSize: 12,
+            fontFamily: 'monospace',
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.colorize, color: Colors.white54, size: 20),
+          onPressed: () => _showColorPicker(context),
+        ),
+      ],
+    );
+  }
+
+  void _showColorPicker(BuildContext context) {
+    Color pickedColor = color;
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF2A2A2A),
+          title: Text(label,
+              style: const TextStyle(color: Colors.white, fontSize: 16)),
+          content: SingleChildScrollView(
+            child: ColorPicker(
+              pickerColor: color,
+              onColorChanged: (c) => pickedColor = c,
+              enableAlpha: false,
+              hexInputBar: true,
+              labelTypes: const [],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Abbrechen'),
+            ),
+            TextButton(
+              onPressed: () {
+                onColorChanged(pickedColor);
+                Navigator.pop(ctx);
+              },
+              child: const Text('Übernehmen'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  final AmbientPreset preset;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _PresetChip({
+    required this.preset,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive
+              ? preset.primary.withAlpha(50)
+              : const Color(0xFF333333),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isActive ? preset.primary : Colors.grey.shade700,
+            width: isActive ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: preset.primary,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: preset.accent,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              preset.name,
+              style: TextStyle(
+                color: isActive ? Colors.white : Colors.grey.shade400,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

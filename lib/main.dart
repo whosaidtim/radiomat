@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'screens/home_screen.dart';
+import 'services/ambient_provider.dart';
+import 'services/favorites_service.dart';
+import 'themes/theme_registry.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const RadiomatApp());
 }
 
@@ -9,17 +15,21 @@ class RadiomatApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Radiomat',
-      home: Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(
-          child: Text(
-            'Radiomat',
-            style: TextStyle(color: Colors.white, fontSize: 24),
-          ),
-        ),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AmbientProvider()),
+        ChangeNotifierProvider(create: (_) => FavoritesService()),
+      ],
+      child: Consumer<AmbientProvider>(
+        builder: (context, ambient, _) {
+          final theme = ThemeRegistry.defaultTheme;
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'Radiomat',
+            theme: theme.buildThemeData(ambient.colors),
+            home: const HomeScreen(),
+          );
+        },
       ),
     );
   }
