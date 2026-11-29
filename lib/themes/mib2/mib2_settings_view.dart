@@ -80,13 +80,30 @@ class Mib2SettingsView extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Presets
-              const Text(
-                'Presets',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
+              Row(
+                children: [
+                  const Text(
+                    'Presets',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => _showSavePresetDialog(context, ambient),
+                    icon: Icon(Icons.add_rounded,
+                        size: 18, color: ambient.colors.primary),
+                    label: Text(
+                      'Aktuelle Farben speichern',
+                      style: TextStyle(
+                        color: ambient.colors.primary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -94,8 +111,10 @@ class Mib2SettingsView extends StatelessWidget {
                 runSpacing: 8,
                 children: ambientPresets.map((preset) {
                   final isActive =
-                      ambient.colors.primary.toARGB32() == preset.primary.toARGB32() &&
-                      ambient.colors.accent.toARGB32() == preset.accent.toARGB32();
+                      ambient.colors.primary.toARGB32() ==
+                              preset.primary.toARGB32() &&
+                          ambient.colors.accent.toARGB32() ==
+                              preset.accent.toARGB32();
                   return _PresetChip(
                     preset: preset,
                     isActive: isActive,
@@ -103,6 +122,37 @@ class Mib2SettingsView extends StatelessWidget {
                   );
                 }).toList(),
               ),
+
+              if (ambient.customPresets.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'Eigene Presets',
+                  style: TextStyle(
+                    color: Colors.grey.shade400,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(ambient.customPresets.length, (idx) {
+                    final preset = ambient.customPresets[idx];
+                    final isActive =
+                        ambient.colors.primary.toARGB32() ==
+                                preset.primary.toARGB32() &&
+                            ambient.colors.accent.toARGB32() ==
+                                preset.accent.toARGB32();
+                    return _PresetChip(
+                      preset: preset,
+                      isActive: isActive,
+                      onTap: () => ambient.applyPreset(preset),
+                      onDelete: () => ambient.removeCustomPreset(idx),
+                    );
+                  }),
+                ),
+              ],
 
               const SizedBox(height: 24),
               Divider(color: ambient.colors.primary.withAlpha(64)),
@@ -195,11 +245,62 @@ class Mib2SettingsView extends StatelessWidget {
     );
   }
 
+  Future<void> _showSavePresetDialog(
+      BuildContext context, AmbientProvider ambient) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF222222),
+          title: const Text(
+            'Eigenes Preset speichern',
+            style: TextStyle(color: Colors.white),
+          ),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: 'z. B. Mein GTI, Nachtmodus…',
+              hintStyle: TextStyle(color: Colors.grey.shade500),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: ambient.colors.primary),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: ambient.colors.primary, width: 2),
+              ),
+            ),
+            onSubmitted: (val) => Navigator.pop(ctx, val),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Abbrechen'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(
+                'Speichern',
+                style: TextStyle(color: ambient.colors.primary),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (name != null && name.trim().isNotEmpty) {
+      await ambient.addCustomPreset(name);
+    }
+  }
+
   Future<void> _export(BuildContext context) async {
     final ambient = context.read<AmbientProvider>();
     final favorites = context.read<FavoritesService>();
     final success = await ExportImportService.exportToFile(
       ambientColors: ambient.colors,
+      customPresets: ambient.customPresets,
       favoritesPages: favorites.pages,
     );
     if (context.mounted) {
@@ -322,11 +423,13 @@ class _PresetChip extends StatelessWidget {
   final AmbientPreset preset;
   final bool isActive;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
 
   const _PresetChip({
     required this.preset,
     required this.isActive,
     required this.onTap,
+    this.onDelete,
   });
 
   @override
@@ -373,6 +476,17 @@ class _PresetChip extends StatelessWidget {
                 fontSize: 12,
               ),
             ),
+            if (onDelete != null) ...[
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: onDelete,
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 14,
+                  color: Colors.grey.shade400,
+                ),
+              ),
+            ],
           ],
         ),
       ),

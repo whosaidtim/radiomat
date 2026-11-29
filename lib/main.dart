@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
 import 'services/ambient_provider.dart';
 import 'services/favorites_service.dart';
+import 'services/radio_player_service.dart';
 import 'themes/theme_registry.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
   runApp(const RadiomatApp());
 }
 
@@ -19,6 +22,7 @@ class RadiomatApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AmbientProvider()),
         ChangeNotifierProvider(create: (_) => FavoritesService()),
+        ChangeNotifierProvider(create: (_) => RadioPlayerService()),
       ],
       child: Consumer<AmbientProvider>(
         builder: (context, ambient, _) {

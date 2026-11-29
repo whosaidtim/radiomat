@@ -35,17 +35,36 @@ class AmbientColors {
   }
 }
 
-/// Vordefinierte Ambientebeleuchtungs-Presets.
+/// Vordefinierte oder benutzerdefinierte Ambientebeleuchtungs-Presets.
 class AmbientPreset {
   final String name;
   final Color primary;
   final Color accent;
+  final bool isCustom;
 
   const AmbientPreset({
     required this.name,
     required this.primary,
     required this.accent,
+    this.isCustom = false,
   });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'primary': primary.toARGB32(),
+      'accent': accent.toARGB32(),
+    };
+  }
+
+  factory AmbientPreset.fromJson(Map<String, dynamic> json) {
+    return AmbientPreset(
+      name: json['name'] as String? ?? 'Custom',
+      primary: Color(json['primary'] as int? ?? 0xFF00B0F0),
+      accent: Color(json['accent'] as int? ?? 0xFF0078D7),
+      isCustom: true,
+    );
+  }
 }
 
 /// Liste der verfügbaren Presets.

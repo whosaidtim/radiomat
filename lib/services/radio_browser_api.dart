@@ -3,36 +3,70 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/radio_station.dart';
 
+/// Datenmodell für ein Land von radio-browser.info.
+class RadioCountry {
+  final String name;
+  final String isoCode;
+  final int stationCount;
+
+  const RadioCountry({
+    required this.name,
+    required this.isoCode,
+    required this.stationCount,
+  });
+
+  factory RadioCountry.fromJson(Map<String, dynamic> json) {
+    return RadioCountry(
+      name: (json['name'] as String? ?? '').trim(),
+      isoCode: (json['iso_3166_1'] as String? ?? '').trim(),
+      stationCount: json['stationcount'] as int? ?? 0,
+    );
+  }
+}
+
 /// Service für die Kommunikation mit der radio-browser.info API.
 class RadioBrowserApi {
   static const String _baseUrl = 'https://de1.api.radio-browser.info/json';
-  static const String _userAgent = 'Radiomat/1.0.0 (Flutter)';
+  static const String _userAgent = 'Radiomat/1.1.0 (Flutter)';
 
   static Map<String, String> get _headers => {
         'User-Agent': _userAgent,
         'Content-Type': 'application/json',
       };
 
-  /// Sender nach Name suchen.
-  static Future<List<RadioStation>> searchByName(String name,
-      {int limit = 100}) async {
-    final uri = Uri.parse('$_baseUrl/stations/byname/$name')
-        .replace(queryParameters: {
-      'limit': '$limit',
-      'order': 'votes',
-      'reverse': 'true',
-      'hidebroken': 'true',
-    });
+  /// Globale Suche über alle Länder und Genres hinweg (Name oder Stichwort).
+  static Future<List<RadioStation>> searchStations(
+    String query, {
+    int limit = 60,
+    int offset = 0,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return [];
+
+    final uri = Uri.parse('$_baseUrl/stations/search').replace(
+      queryParameters: {
+        'name': trimmed,
+        'limit': '$limit',
+        'offset': '$offset',
+        'order': 'votes',
+        'reverse': 'true',
+        'hidebroken': 'true',
+      },
+    );
     return _fetchStations(uri);
   }
 
-  /// Sender nach Land laden.
-  static Future<List<RadioStation>> getByCountry(String country,
-      {int limit = 200}) async {
+  /// Sender nach Land laden (mit Pagination über [offset] & [limit]).
+  static Future<List<RadioStation>> getByCountry(
+    String country, {
+    int limit = 60,
+    int offset = 0,
+  }) async {
     final uri = Uri.parse(
-            '$_baseUrl/stations/bycountry/${Uri.encodeComponent(country)}')
+            '$_baseUrl/stations/bycountryexact/${Uri.encodeComponent(country)}')
         .replace(queryParameters: {
       'limit': '$limit',
+      'offset': '$offset',
       'order': 'votes',
       'reverse': 'true',
       'hidebroken': 'true',
@@ -41,12 +75,16 @@ class RadioBrowserApi {
   }
 
   /// Sender nach State/Bundesland laden.
-  static Future<List<RadioStation>> getByState(String state,
-      {int limit = 200}) async {
+  static Future<List<RadioStation>> getByState(
+    String state, {
+    int limit = 60,
+    int offset = 0,
+  }) async {
     final uri = Uri.parse(
             '$_baseUrl/stations/bystate/${Uri.encodeComponent(state)}')
         .replace(queryParameters: {
       'limit': '$limit',
+      'offset': '$offset',
       'order': 'votes',
       'reverse': 'true',
       'hidebroken': 'true',
@@ -55,12 +93,16 @@ class RadioBrowserApi {
   }
 
   /// Sender nach Tag/Genre laden.
-  static Future<List<RadioStation>> getByTag(String tag,
-      {int limit = 200}) async {
+  static Future<List<RadioStation>> getByTag(
+    String tag, {
+    int limit = 60,
+    int offset = 0,
+  }) async {
     final uri =
         Uri.parse('$_baseUrl/stations/bytag/${Uri.encodeComponent(tag)}')
             .replace(queryParameters: {
       'limit': '$limit',
+      'offset': '$offset',
       'order': 'votes',
       'reverse': 'true',
       'hidebroken': 'true',
@@ -68,39 +110,27 @@ class RadioBrowserApi {
     return _fetchStations(uri);
   }
 
-  /// Top-Sender global laden.
-  static Future<List<RadioStation>> getTopStations({int limit = 100}) async {
-    final uri =
-        Uri.parse('$_baseUrl/stations/topvote/$limit').replace(queryParameters: {
-      'hidebroken': 'true',
-    });
-    return _fetchStations(uri);
-  }
-
-  /// Verfügbare Länder laden.
-  static Future<List<Map<String, dynamic>>> getCountries() async {
-    final uri = Uri.parse('$_baseUrl/countries')
-        .replace(queryParameters: {'order': 'name'});
-    final response = await http.get(uri, headers: _headers);
-    if (response.statusCode == 200) {
-      final list = json.decode(response.body) as List<dynamic>;
-      return list.cast<Map<String, dynamic>>();
-    }
-    return [];
-  }
-
-  /// Verfügbare Tags laden.
-  static Future<List<Map<String, dynamic>>> getTags(
-      {int limit = 50}) async {
-    final uri = Uri.parse('$_baseUrl/tags').replace(queryParameters: {
-      'order': 'stationcount',
-      'reverse': 'true',
-      'limit': '$limit',
-    });
-    final response = await http.get(uri, headers: _headers);
-    if (response.statusCode == 200) {
-      final list = json.decode(response.body) as List<dynamic>;
-      return list.cast<Map<String, dynamic>>();
+  /// Alle verfügbaren Länder von radio-browser.info laden.
+  static Future<List<RadioCountry>> getCountries(
+      {bool sortByCount = true}) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/countries').replace(
+        queryParameters: {
+          'order': sortByCount ? 'stationcount' : 'name',
+          if (sortByCount) 'reverse': 'true',
+          'hidebroken': 'true',
+        },
+      );
+      final response = await http.get(uri, headers: _headers);
+      if (response.statusCode == 200) {
+        final list = json.decode(response.body) as List<dynamic>;
+        return list
+            .map((e) => RadioCountry.fromJson(e as Map<String, dynamic>))
+            .where((c) => c.name.isNotEmpty && c.stationCount > 0)
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('RadioBrowserApi Länder-Fehler: $e');
     }
     return [];
   }
@@ -112,6 +142,7 @@ class RadioBrowserApi {
         final list = json.decode(response.body) as List<dynamic>;
         return list
             .map((e) => RadioStation.fromJson(e as Map<String, dynamic>))
+            .where((s) => s.urlResolved.isNotEmpty)
             .toList();
       }
     } catch (e) {

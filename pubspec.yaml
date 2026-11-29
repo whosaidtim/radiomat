@@ -17,6 +17,8 @@ dependencies:
   provider: ^6.1.0
   cached_network_image: ^3.4.1
   flutter_colorpicker: ^1.1.0
+  media_kit: ^1.2.6
+  media_kit_libs_audio: ^1.0.7
 
 dev_dependencies:
   flutter_test:

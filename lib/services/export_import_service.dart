@@ -13,12 +13,14 @@ class ExportImportService {
   /// Exportiert die aktuelle Konfiguration als .radiomat-JSON-String.
   static String exportToJson({
     required AmbientColors ambientColors,
+    List<AmbientPreset> customPresets = const [],
     required List<FavoritesPage> favoritesPages,
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) {
     final export = RadiomatExport(
       ambientColors: ambientColors,
+      customPresets: customPresets,
       favoritesPages: favoritesPages,
       activeThemeId: activeThemeId,
       settings: settings,
@@ -41,12 +43,14 @@ class ExportImportService {
   /// Speichert die Exportdaten als .radiomat-Datei über den File-Picker.
   static Future<bool> exportToFile({
     required AmbientColors ambientColors,
+    List<AmbientPreset> customPresets = const [],
     required List<FavoritesPage> favoritesPages,
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) async {
     final jsonStr = exportToJson(
       ambientColors: ambientColors,
+      customPresets: customPresets,
       favoritesPages: favoritesPages,
       activeThemeId: activeThemeId,
       settings: settings,
@@ -100,7 +104,7 @@ class ExportImportService {
     AmbientProvider ambientProvider,
     FavoritesService favoritesService,
   ) async {
-    await ambientProvider.importColors(data.ambientColors);
+    await ambientProvider.importData(data.ambientColors, data.customPresets);
     await favoritesService.importPages(data.favoritesPages);
   }
 }
