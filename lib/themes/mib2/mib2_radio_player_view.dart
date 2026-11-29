@@ -254,10 +254,11 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     PlayerDisplayField field,
     RadioStation station,
     RadioPlayerService player,
+    CustomStationsService customStations,
   ) {
     switch (field) {
       case PlayerDisplayField.stationName:
-        return station.name;
+        return customStations.effectiveName(station);
       case PlayerDisplayField.title:
         return player.track ?? '';
       case PlayerDisplayField.artist:
@@ -277,6 +278,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     final favorites = context.watch<FavoritesService>();
     final player = context.watch<RadioPlayerService>();
     final displayConfig = context.watch<SettingsService>().displayConfig;
+    final customStations = context.watch<CustomStationsService>();
     final pageCount = favorites.pages.length;
 
     final size = MediaQuery.sizeOf(context);
@@ -298,13 +300,28 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
 
     if (currentStation != null) {
       if (player.errorMessage != null) {
-        mainText = currentStation.name;
+        mainText = customStations.effectiveName(currentStation);
         sub1Text = 'Stream nicht erreichbar';
         sub2Text = '';
       } else {
-        mainText = _resolveField(displayConfig.mainLine, currentStation, player);
-        sub1Text = _resolveField(displayConfig.subLine1, currentStation, player);
-        sub2Text = _resolveField(displayConfig.subLine2, currentStation, player);
+        mainText = _resolveField(
+          displayConfig.mainLine,
+          currentStation,
+          player,
+          customStations,
+        );
+        sub1Text = _resolveField(
+          displayConfig.subLine1,
+          currentStation,
+          player,
+          customStations,
+        );
+        sub2Text = _resolveField(
+          displayConfig.subLine2,
+          currentStation,
+          player,
+          customStations,
+        );
       }
     } else {
       mainText = 'Kein Sender gewählt';

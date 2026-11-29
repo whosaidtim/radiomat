@@ -21,10 +21,7 @@ class AmbientColors {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'primary': primary.toARGB32(),
-      'accent': accent.toARGB32(),
-    };
+    return {'primary': primary.toARGB32(), 'accent': accent.toARGB32()};
   }
 
   factory AmbientColors.fromJson(Map<String, dynamic> json) {
@@ -70,22 +67,22 @@ class AmbientPreset {
 /// Liste der verfügbaren Presets.
 const List<AmbientPreset> ambientPresets = [
   AmbientPreset(
-    name: 'VW-Blau',
+    name: 'VW Blau',
     primary: Color(0xFF00B0F0),
     accent: Color(0xFF0078D7),
   ),
   AmbientPreset(
-    name: 'GTI-Rot',
+    name: 'GTI Rot',
     primary: Color(0xFFE50000),
     accent: Color(0xFFFF4444),
   ),
   AmbientPreset(
-    name: 'R-Cyan',
+    name: 'R Cyan',
     primary: Color(0xFF00E5FF),
     accent: Color(0xFF00B8D4),
   ),
   AmbientPreset(
-    name: 'Cupra-Kupfer',
+    name: 'CUPRA Kupfer',
     primary: Color(0xFFD4860B),
     accent: Color(0xFFF0A030),
   ),
@@ -95,7 +92,7 @@ const List<AmbientPreset> ambientPresets = [
     accent: Color(0xFFFFD88A),
   ),
   AmbientPreset(
-    name: 'Emerald-Grün',
+    name: 'Skoda Grün',
     primary: Color(0xFF00C853),
     accent: Color(0xFF69F0AE),
   ),
