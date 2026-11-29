@@ -1,3 +1,4 @@
+import "../../services/custom_stations_service.dart";
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -404,6 +405,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                 pageIdx,
                 currentStation,
               );
+              final customStations = context.read<CustomStationsService>();
               return Center(
                 child: Mib2FavoritesGrid(
                   pageIndex: pageIdx,
@@ -426,6 +428,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                           pageIdx, slotIndex, slot.station!);
                     }
                   },
+                  customStations: customStations,
                 ),
               );
             },
