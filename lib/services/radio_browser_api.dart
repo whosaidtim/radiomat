@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -136,15 +137,20 @@ class RadioBrowserApi {
           'hidebroken': 'true',
         },
       );
-      final response = await http.get(uri, headers: _headers);
+      final response = await http.get(uri, headers: _headers).timeout(
+        const Duration(seconds: 15),
+      );
       if (response.statusCode == 200) {
-        final list = json.decode(response.body) as List<dynamic>;
-        return list
+        final body = response.body;
+        if (body.isEmpty) return [];
+        final dynamic decoded = json.decode(body);
+        if (decoded is! List<dynamic>) return [];
+        return decoded
             .map((e) => RadioCountry.fromJson(e as Map<String, dynamic>))
             .where((c) => c.name.isNotEmpty && c.stationCount > 0)
             .toList();
       }
-    } catch (e) {
+    } on Exception catch (e) {
       debugPrint('RadioBrowserApi Länder-Fehler: $e');
     }
     return [];
@@ -152,15 +158,21 @@ class RadioBrowserApi {
 
   static Future<List<RadioStation>> _fetchStations(Uri uri) async {
     try {
-      final response = await http.get(uri, headers: _headers);
+      final response = await http.get(uri, headers: _headers).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException('API-Anfrage Zeitüberschreitung'),
+      );
       if (response.statusCode == 200) {
-        final list = json.decode(response.body) as List<dynamic>;
-        return list
+        final body = response.body;
+        if (body.isEmpty) return [];
+        final dynamic decoded = json.decode(body);
+        if (decoded is! List<dynamic>) return [];
+        return decoded
             .map((e) => RadioStation.fromJson(e as Map<String, dynamic>))
             .where((s) => s.urlResolved.isNotEmpty)
             .toList();
       }
-    } catch (e) {
+    } on Exception catch (e) {
       debugPrint('RadioBrowserApi Fehler: $e');
     }
     return [];

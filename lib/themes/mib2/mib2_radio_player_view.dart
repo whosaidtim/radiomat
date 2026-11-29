@@ -163,6 +163,68 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     }
   }
 
+  /// Dialog beim Long-Press auf einen bereits belegten Favoriten-Slot.
+  /// Bietet „Überschreiben“ (aktuellen Sender speichern) oder „Löschen“.
+  Future<void> _showSlotLongPressDialog(
+      int pageIdx, int slotIndex, RadioStation station) async {
+    final ambient = context.read<AmbientProvider>();
+    final favorites = context.read<FavoritesService>();
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF222222),
+        title: Text(
+          '„${station.name}“',
+          style: const TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'Was möchtest du mit diesem Favoriten tun?',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text(
+              'Löschen',
+              style: TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'overwrite'),
+            child: Text(
+              'Überschreiben',
+              style: TextStyle(
+                  color: ambient.colors.primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (action == 'delete') {
+      await favorites.removeFavorite(pageIdx, slotIndex);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Favorit gelöscht'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } else if (action == 'overwrite') {
+      await _saveCurrentToSlot(pageIdx, slotIndex);
+    }
+  }
+
   /// Löst das gewünschte Anzeige-Feld strikt nach Nutzerwahl auf.
   /// Wenn für Titel/Interpret noch keine ICY-Daten vorliegen, rutscht NICHT das Land nach.
   String _resolveField(
@@ -309,16 +371,33 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
           color: ambient.colors.primary.withAlpha(140),
         ),
 
-        // Favoriten-PageView (volle Breite & Höhe genutzt)
+        // Favoriten-PageView (volle Breite & Höhe genutzt, wischbar)
         Expanded(
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: pageCount,
-            onPageChanged: (index) {
-              setState(() {
-                _currentPage = index;
-              });
+          child: GestureDetector(
+            onHorizontalDragEnd: (details) {
+              // Wischen nach links/rets zwischen den Favoriten-Seiten
+              if (details.primaryVelocity! > 150 && _currentPage > 0) {
+                _pageController.previousPage(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeInOut,
+                );
+              } else if (details.primaryVelocity! < -150 &&
+                  _currentPage < pageCount - 1) {
+                _pageController.nextPage(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeInOut,
+                );
+              }
             },
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: pageCount,
+              physics: const PageScrollPhysics(),
+              onPageChanged: (index) {
+                setState(() {
+                  _currentPage = index;
+                });
+              },
             itemBuilder: (context, pageIdx) {
               final activeSlot = _findActiveSlotOnPage(
                 favorites,
@@ -338,13 +417,21 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                       widget.onOpenStationList?.call();
                     }
                   },
-                  onSlotLongPress: (slotIndex) =>
-                      _saveCurrentToSlot(pageIdx, slotIndex),
+                  onSlotLongPress: (slotIndex) async {
+                    final slot = favorites.pages[pageIdx].slots[slotIndex];
+                    if (slot.isEmpty) {
+                      await _saveCurrentToSlot(pageIdx, slotIndex);
+                    } else {
+                      await _showSlotLongPressDialog(
+                          pageIdx, slotIndex, slot.station!);
+                    }
+                  },
                 ),
               );
             },
           ),
         ),
+      ),
 
         // Pagination-Dots
         Padding(
