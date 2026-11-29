@@ -3,8 +3,7 @@ import 'package:provider/provider.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/radio_player_service.dart';
 
-/// Untere Navigationsleiste im MIB2-Stil mit Play/Pause/Stop-Steuerung,
-/// Buffering-Indikator, Modus-Anzeige, Senderliste und Einstellungen.
+/// Untere Navigationsleiste im MIB2-Stil mit dynamischer Vollbild-Skalierung.
 class Mib2BottomBar extends StatelessWidget {
   final VoidCallback? onStationListTap;
   final VoidCallback? onSettingsTap;
@@ -19,15 +18,17 @@ class Mib2BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
     final player = context.watch<RadioPlayerService>();
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isLarge = screenWidth >= 700;
-    final barHeight = isLarge ? 68.0 : 60.0;
+    final size = MediaQuery.sizeOf(context);
+    final barHeight = (size.height * 0.105).clamp(58.0, 92.0);
+    final horizontalPadding = (size.width * 0.025).clamp(12.0, 44.0);
+    final iconSize = (barHeight * 0.37).clamp(22.0, 34.0);
+    final labelSize = (barHeight * 0.17).clamp(10.0, 14.0);
     final primary = ambient.colors.primary;
     final accent = ambient.colors.accent;
 
     return Container(
       height: barHeight,
-      padding: EdgeInsets.symmetric(horizontal: isLarge ? 24 : 12),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       decoration: BoxDecoration(
         color: const Color(0xFF111111),
         border: Border(
@@ -39,7 +40,6 @@ class Mib2BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Modus-Anzeige links
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -47,15 +47,16 @@ class Mib2BottomBar extends StatelessWidget {
                 'DAB+',
                 style: TextStyle(
                   color: primary,
-                  fontSize: isLarge ? 16 : 14,
+                  fontSize: (barHeight * 0.25).clamp(14.0, 20.0),
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.8,
                 ),
               ),
               if (player.hasActiveStation) ...[
-                const SizedBox(width: 10),
+                SizedBox(width: (size.width * 0.01).clamp(8.0, 16.0)),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: (player.isBuffering
                             ? accent
@@ -85,7 +86,7 @@ class Mib2BottomBar extends StatelessWidget {
                           : player.isPlaying
                               ? primary
                               : Colors.grey.shade400,
-                      fontSize: isLarge ? 11 : 10,
+                      fontSize: (barHeight * 0.16).clamp(10.0, 13.0),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -93,17 +94,14 @@ class Mib2BottomBar extends StatelessWidget {
               ],
             ],
           ),
-
           const Spacer(),
-
-          // Zentrale Audio-Steuerung: Play/Pause + Stop + Buffering
           if (player.hasActiveStation) ...[
             if (player.isBuffering)
               Padding(
-                padding: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsets.only(right: 12),
                 child: SizedBox(
-                  width: isLarge ? 22 : 18,
-                  height: isLarge ? 22 : 18,
+                  width: iconSize * 0.8,
+                  height: iconSize * 0.8,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
                     color: accent,
@@ -111,39 +109,41 @@ class Mib2BottomBar extends StatelessWidget {
                 ),
               ),
             _BottomBarButton(
-              icon: player.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              icon: player.isPlaying
+                  ? Icons.pause_rounded
+                  : Icons.play_arrow_rounded,
               label: player.isPlaying ? 'Pause' : 'Play',
               color: primary,
-              isLarge: isLarge,
+              iconSize: iconSize,
+              labelSize: labelSize,
               onTap: player.togglePlayPause,
             ),
-            SizedBox(width: isLarge ? 12 : 6),
+            SizedBox(width: (size.width * 0.012).clamp(6.0, 18.0)),
             _BottomBarButton(
               icon: Icons.stop_rounded,
               label: 'Stop',
               color: Colors.grey.shade400,
-              isLarge: isLarge,
+              iconSize: iconSize,
+              labelSize: labelSize,
               onTap: player.stop,
             ),
             const Spacer(),
           ],
-
-          // Senderliste-Button
           _BottomBarButton(
             icon: Icons.list_rounded,
             label: 'Senderliste',
             color: primary,
-            isLarge: isLarge,
+            iconSize: iconSize,
+            labelSize: labelSize,
             onTap: onStationListTap,
           ),
-          SizedBox(width: isLarge ? 20 : 12),
-
-          // Einstellungen-Button
+          SizedBox(width: (size.width * 0.016).clamp(10.0, 24.0)),
           _BottomBarButton(
             icon: Icons.settings_rounded,
             label: 'Setup',
             color: primary,
-            isLarge: isLarge,
+            iconSize: iconSize,
+            labelSize: labelSize,
             onTap: onSettingsTap,
           ),
         ],
@@ -156,14 +156,16 @@ class _BottomBarButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
-  final bool isLarge;
+  final double iconSize;
+  final double labelSize;
   final VoidCallback? onTap;
 
   const _BottomBarButton({
     required this.icon,
     required this.label,
     required this.color,
-    required this.isLarge,
+    required this.iconSize,
+    required this.labelSize,
     this.onTap,
   });
 
@@ -173,22 +175,19 @@ class _BottomBarButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: isLarge ? 12 : 8,
-          vertical: 6,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color, size: isLarge ? 26 : 23),
+            Icon(icon, color: color, size: iconSize),
             if (label.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
                 label,
                 style: TextStyle(
                   color: color,
-                  fontSize: isLarge ? 11 : 10,
+                  fontSize: labelSize,
                   fontWeight: FontWeight.w500,
                 ),
               ),

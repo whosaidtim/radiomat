@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/ambient_provider.dart';
@@ -7,7 +8,7 @@ import '../../models/favorites_page.dart';
 import '../mib2/mib2_station_logo.dart';
 
 /// Favoriten-Raster im MIB2-Stil: 6 Kacheln nebeneinander mit Senderlogo,
-/// proportional skaliert für Desktop und Mobile.
+/// dynamisch skaliert über die volle Fensterbreite für Desktop, Tablet und Mobile.
 class Mib2FavoritesGrid extends StatelessWidget {
   final int pageIndex;
   final int? activeSlotIndex;
@@ -39,45 +40,48 @@ class Mib2FavoritesGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth.clamp(280.0, 1140.0);
-        final isLarge = maxWidth >= 700;
-        final horizontalPadding = isLarge ? 28.0 : 8.0;
-        final gap = isLarge ? 14.0 : 6.0;
-        final usableWidth = maxWidth - (horizontalPadding * 2) - (gap * 5);
-        final tileSize = (usableWidth / FavoritesPage.slotsPerPage)
-            .clamp(46.0, 148.0);
-        final fontSize = (tileSize * 0.13).clamp(10.0, 14.5);
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        final horizontalPadding = (w * 0.025).clamp(8.0, 48.0);
+        final gap = (w * 0.015).clamp(5.0, 28.0);
+
+        final usableWidth = w - (horizontalPadding * 2) - (gap * 5);
+        final maxTileByWidth = usableWidth / FavoritesPage.slotsPerPage;
+        final labelSpace = (w * 0.028).clamp(26.0, 44.0);
+        final maxTileByHeight =
+            h.isFinite ? (h - labelSpace).clamp(42.0, 280.0) : maxTileByWidth;
+
+        final tileSize =
+            math.min(maxTileByWidth, maxTileByHeight).clamp(42.0, 280.0);
+        final fontSize = (tileSize * 0.13).clamp(10.0, 20.0);
 
         return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(FavoritesPage.slotsPerPage, (i) {
-                  final slot = page.slots[i];
-                  final isActive = i == activeSlotIndex;
-                  final isFlashing = i == flashSlotIndex;
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      right: i < FavoritesPage.slotsPerPage - 1 ? gap : 0,
-                    ),
-                    child: _FavoriteSlotTile(
-                      slot: slot,
-                      tileSize: tileSize,
-                      fontSize: fontSize,
-                      isActive: isActive,
-                      isFlashing: isFlashing,
-                      primaryColor: ambient.colors.primary,
-                      accentColor: ambient.colors.accent,
-                      onTap: () => onSlotTap?.call(i),
-                      onLongPress: () => onSlotLongPress?.call(i),
-                      onClear: slot.isNotEmpty ? () => onSlotClear?.call(i) : null,
-                    ),
-                  );
-                }),
-              ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(FavoritesPage.slotsPerPage, (i) {
+                final slot = page.slots[i];
+                final isActive = i == activeSlotIndex;
+                final isFlashing = i == flashSlotIndex;
+                return Padding(
+                  padding: EdgeInsets.only(
+                    right: i < FavoritesPage.slotsPerPage - 1 ? gap : 0,
+                  ),
+                  child: _FavoriteSlotTile(
+                    slot: slot,
+                    tileSize: tileSize,
+                    fontSize: fontSize,
+                    isActive: isActive,
+                    isFlashing: isFlashing,
+                    primaryColor: ambient.colors.primary,
+                    onTap: () => onSlotTap?.call(i),
+                    onLongPress: () => onSlotLongPress?.call(i),
+                    onClear:
+                        slot.isNotEmpty ? () => onSlotClear?.call(i) : null,
+                  ),
+                );
+              }),
             ),
           ),
         );
@@ -93,7 +97,6 @@ class _FavoriteSlotTile extends StatelessWidget {
   final bool isActive;
   final bool isFlashing;
   final Color primaryColor;
-  final Color accentColor;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final VoidCallback? onClear;
@@ -105,7 +108,6 @@ class _FavoriteSlotTile extends StatelessWidget {
     required this.isActive,
     required this.isFlashing,
     required this.primaryColor,
-    required this.accentColor,
     this.onTap,
     this.onLongPress,
     this.onClear,
@@ -113,11 +115,8 @@ class _FavoriteSlotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = isFlashing
-        ? primaryColor
-        : isActive
-            ? primaryColor
-            : Colors.grey.shade800;
+    final borderColor =
+        (isFlashing || isActive) ? primaryColor : Colors.grey.shade800;
 
     return GestureDetector(
       onTap: onTap,
@@ -134,17 +133,17 @@ class _FavoriteSlotTile extends StatelessWidget {
               decoration: BoxDecoration(
                 border: Border.all(
                   color: borderColor,
-                  width: (isActive || isFlashing) ? 2.8 : 1.0,
+                  width: (isActive || isFlashing) ? 3.0 : 1.0,
                 ),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(8),
                 color: isFlashing
                     ? primaryColor.withAlpha(70)
                     : const Color(0xFF2A2A2A),
                 boxShadow: (isActive || isFlashing)
                     ? [
                         BoxShadow(
-                          color: primaryColor.withAlpha(90),
-                          blurRadius: 10,
+                          color: primaryColor.withAlpha(95),
+                          blurRadius: 12,
                         ),
                       ]
                     : null,
@@ -154,9 +153,12 @@ class _FavoriteSlotTile extends StatelessWidget {
                   Positioned.fill(
                     child: slot.isNotEmpty
                         ? ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
+                            borderRadius: BorderRadius.circular(6),
                             child: Mib2StationLogo(
                               faviconUrl: slot.station!.favicon,
+                              homepageUrl: slot.station!.homepage,
+                              customLogoBase64:
+                                  slot.station!.customLogoBase64,
                               size: tileSize,
                             ),
                           )
@@ -170,20 +172,20 @@ class _FavoriteSlotTile extends StatelessWidget {
                   ),
                   if (slot.isNotEmpty && onClear != null)
                     Positioned(
-                      top: 2,
-                      right: 2,
+                      top: 3,
+                      right: 3,
                       child: InkWell(
                         onTap: onClear,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          padding: const EdgeInsets.all(2),
+                          padding: const EdgeInsets.all(2.5),
                           decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(150),
+                            color: Colors.black.withAlpha(160),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             Icons.close,
-                            size: (tileSize * 0.16).clamp(11.0, 16.0),
+                            size: (tileSize * 0.15).clamp(11.0, 18.0),
                             color: Colors.white70,
                           ),
                         ),
@@ -192,7 +194,7 @@ class _FavoriteSlotTile extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: (tileSize * 0.06).clamp(4.0, 10.0)),
             Text(
               slot.isNotEmpty ? slot.station!.name : 'Frei',
               textAlign: TextAlign.center,

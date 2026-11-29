@@ -1,21 +1,28 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../services/image_loader_stub.dart'
     if (dart.library.io) '../../services/image_loader_io.dart';
 
-/// Einfacher In-Memory-Cache für geladene Senderlogo-Bytes (reduziert Flackern).
+/// In-Memory-Cache für geladene Senderlogo-Bytes (inkl. Negativ-Cache).
 final Map<String, Uint8List?> _logoCache = {};
 
-/// Senderlogo-Widget mit robustem Loader (HTTPS-Upgrade, Redirects & SSL-Toleranz)
-/// sowie sauberem Fallback-Icon.
+/// Senderlogo-Widget mit Hybrid-Unterstützung:
+/// 1. Eingebettetes Base64-Logo (für eigene Sender)
+/// 2. Robuster nativer HTTP-Loader (HTTPS/HTTP-Fallback, Redirects, Domain-Favicon)
+/// 3. Web-Fallback über CachedNetworkImage
 class Mib2StationLogo extends StatefulWidget {
   final String faviconUrl;
+  final String homepageUrl;
+  final String customLogoBase64;
   final double size;
 
   const Mib2StationLogo({
     super.key,
     required this.faviconUrl,
+    this.homepageUrl = '',
+    this.customLogoBase64 = '',
     this.size = 48,
   });
 
@@ -28,28 +35,35 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   bool _loading = false;
   bool _failed = false;
 
+  String get _cacheKey => '${widget.faviconUrl}|${widget.homepageUrl}';
+
   @override
   void initState() {
     super.initState();
-    _loadIfNative();
+    _loadIfNeeded();
   }
 
   @override
   void didUpdateWidget(covariant Mib2StationLogo oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.faviconUrl != widget.faviconUrl) {
+    if (oldWidget.faviconUrl != widget.faviconUrl ||
+        oldWidget.homepageUrl != widget.homepageUrl ||
+        oldWidget.customLogoBase64 != widget.customLogoBase64) {
       _bytes = null;
       _failed = false;
-      _loadIfNative();
+      _loadIfNeeded();
     }
   }
 
-  Future<void> _loadIfNative() async {
-    final url = widget.faviconUrl.trim();
-    if (url.isEmpty || kIsWeb) return;
+  Future<void> _loadIfNeeded() async {
+    if (widget.customLogoBase64.isNotEmpty) return;
 
-    if (_logoCache.containsKey(url)) {
-      final cached = _logoCache[url];
+    final url = widget.faviconUrl.trim();
+    final home = widget.homepageUrl.trim();
+    if ((url.isEmpty && home.isEmpty) || kIsWeb) return;
+
+    if (_logoCache.containsKey(_cacheKey)) {
+      final cached = _logoCache[_cacheKey];
       setState(() {
         _bytes = cached;
         _failed = cached == null;
@@ -63,11 +77,11 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
       _failed = false;
     });
 
-    final loaded = await fetchImageBytesNative(url);
-    if (_logoCache.length > 300) {
+    final loaded = await fetchImageBytesNative(url, homepageUrl: home);
+    if (_logoCache.length > 400) {
       _logoCache.clear();
     }
-    _logoCache[url] = loaded;
+    _logoCache[_cacheKey] = loaded;
 
     if (!mounted) return;
     setState(() {
@@ -79,14 +93,43 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
 
   @override
   Widget build(BuildContext context) {
+    // 1. Eingebettetes Base64-Logo (eigene Sender)
+    if (widget.customLogoBase64.isNotEmpty) {
+      try {
+        final decoded = base64Decode(widget.customLogoBase64);
+        return Container(
+          width: widget.size,
+          height: widget.size,
+          color: const Color(0xFF1F1F1F),
+          padding: EdgeInsets.all(widget.size * 0.05),
+          child: Image.memory(
+            decoded,
+            width: widget.size,
+            height: widget.size,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => _fallbackIcon(),
+          ),
+        );
+      } catch (_) {}
+    }
+
     final url = widget.faviconUrl.trim();
-    if (url.isEmpty || _failed) {
+    final home = widget.homepageUrl.trim();
+    if ((url.isEmpty && home.isEmpty) || _failed) {
       return _fallbackIcon();
     }
 
     if (kIsWeb) {
+      String webUrl = url;
+      if (webUrl.isEmpty && home.isNotEmpty) {
+        final uri = Uri.tryParse(home);
+        if (uri != null && uri.host.isNotEmpty) {
+          webUrl = 'https://${uri.host}/favicon.ico';
+        }
+      }
+      if (webUrl.isEmpty) return _fallbackIcon();
       final safeUrl =
-          url.startsWith('http://') ? 'https://${url.substring(7)}' : url;
+          webUrl.startsWith('http://') ? 'https://${webUrl.substring(7)}' : webUrl;
       return CachedNetworkImage(
         imageUrl: safeUrl,
         width: widget.size,
@@ -106,7 +149,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
         width: widget.size,
         height: widget.size,
         color: const Color(0xFF1F1F1F),
-        padding: EdgeInsets.all(widget.size * 0.06),
+        padding: EdgeInsets.all(widget.size * 0.05),
         child: Image.memory(
           _bytes!,
           width: widget.size,

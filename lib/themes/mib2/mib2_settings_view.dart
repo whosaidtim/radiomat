@@ -3,8 +3,12 @@ import 'package:provider/provider.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../../models/ambient_colors.dart';
 import '../../services/ambient_provider.dart';
+import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/export_import_service.dart';
+import '../../services/settings_service.dart';
+import 'mib2_custom_station_dialog.dart';
+import 'mib2_station_logo.dart';
 
 /// Einstellungsseite mit Ambientebeleuchtungs-Farben, Presets,
 /// Color-Picker und Export/Import.
@@ -158,6 +162,162 @@ class Mib2SettingsView extends StatelessWidget {
               Divider(color: ambient.colors.primary.withAlpha(64)),
               const SizedBox(height: 16),
 
+              // Player-Anzeige (frei konfigurierbare Header-Felder)
+              const Text(
+                'Player-Anzeige',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Consumer<SettingsService>(
+                builder: (context, settings, _) {
+                  final cfg = settings.displayConfig;
+                  return Column(
+                    children: [
+                      _DisplayFieldRow(
+                        label: 'Hauptzeile (groß)',
+                        value: cfg.mainLine,
+                        accentColor: ambient.colors.primary,
+                        onChanged: settings.setMainLine,
+                      ),
+                      const SizedBox(height: 6),
+                      _DisplayFieldRow(
+                        label: 'Unterzeile 1 (fett)',
+                        value: cfg.subLine1,
+                        accentColor: ambient.colors.primary,
+                        onChanged: settings.setSubLine1,
+                      ),
+                      const SizedBox(height: 6),
+                      _DisplayFieldRow(
+                        label: 'Unterzeile 2 (dezent)',
+                        value: cfg.subLine2,
+                        accentColor: ambient.colors.primary,
+                        onChanged: settings.setSubLine2,
+                      ),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 24),
+              Divider(color: ambient.colors.primary.withAlpha(64)),
+              const SizedBox(height: 16),
+
+              // Eigene Sender verwalten
+              Consumer<CustomStationsService>(
+                builder: (context, customService, _) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Text(
+                            'Eigene Sender',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () async {
+                              final created = await showCustomStationDialog(
+                                context,
+                                accentColor: ambient.colors.primary,
+                              );
+                              if (created != null) {
+                                await customService.addStation(created);
+                              }
+                            },
+                            icon: Icon(Icons.add_rounded,
+                                size: 18, color: ambient.colors.primary),
+                            label: Text(
+                              'Sender hinzufügen',
+                              style: TextStyle(
+                                color: ambient.colors.primary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (customService.stations.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Text(
+                            'Noch keine eigenen Sender angelegt.',
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 13,
+                            ),
+                          ),
+                        )
+                      else
+                        ...customService.stations.map((station) {
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: Mib2StationLogo(
+                                faviconUrl: station.favicon,
+                                customLogoBase64: station.customLogoBase64,
+                                size: 36,
+                              ),
+                            ),
+                            title: Text(
+                              station.name,
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 14),
+                            ),
+                            subtitle: Text(
+                              station.urlResolved,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: Colors.grey.shade500, fontSize: 11),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined,
+                                      color: Colors.white70, size: 18),
+                                  onPressed: () async {
+                                    final updated =
+                                        await showCustomStationDialog(
+                                      context,
+                                      accentColor: ambient.colors.primary,
+                                      existing: station,
+                                    );
+                                    if (updated != null) {
+                                      await customService
+                                          .updateStation(updated);
+                                    }
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: Colors.redAccent, size: 18),
+                                  onPressed: () => customService
+                                      .removeStation(station.stationUuid),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 24),
+              Divider(color: ambient.colors.primary.withAlpha(64)),
+              const SizedBox(height: 16),
+
               // Favoriten-Seiten verwalten
               const Text(
                 'Favoriten-Seiten',
@@ -298,10 +458,14 @@ class Mib2SettingsView extends StatelessWidget {
   Future<void> _export(BuildContext context) async {
     final ambient = context.read<AmbientProvider>();
     final favorites = context.read<FavoritesService>();
+    final customStations = context.read<CustomStationsService>();
+    final settings = context.read<SettingsService>();
     final success = await ExportImportService.exportToFile(
       ambientColors: ambient.colors,
       customPresets: ambient.customPresets,
       favoritesPages: favorites.pages,
+      customStations: customStations.stations,
+      settings: {'displayConfig': settings.displayConfig.toJson()},
     );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -319,7 +483,15 @@ class Mib2SettingsView extends StatelessWidget {
     if (data != null && context.mounted) {
       final ambient = context.read<AmbientProvider>();
       final favorites = context.read<FavoritesService>();
-      await ExportImportService.applyImport(data, ambient, favorites);
+      final customStations = context.read<CustomStationsService>();
+      final settings = context.read<SettingsService>();
+      await ExportImportService.applyImport(
+        data,
+        ambient,
+        favorites,
+        customStationsService: customStations,
+        settingsService: settings,
+      );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -328,6 +500,49 @@ class Mib2SettingsView extends StatelessWidget {
         );
       }
     }
+  }
+}
+
+class _DisplayFieldRow extends StatelessWidget {
+  final String label;
+  final PlayerDisplayField value;
+  final Color accentColor;
+  final ValueChanged<PlayerDisplayField> onChanged;
+
+  const _DisplayFieldRow({
+    required this.label,
+    required this.value,
+    required this.accentColor,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+          ),
+        ),
+        DropdownButton<PlayerDisplayField>(
+          value: value,
+          dropdownColor: const Color(0xFF2A2A2A),
+          underline: Container(height: 1, color: accentColor.withAlpha(150)),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          items: PlayerDisplayField.values.map((field) {
+            return DropdownMenuItem(
+              value: field,
+              child: Text(field.label),
+            );
+          }).toList(),
+          onChanged: (selected) {
+            if (selected != null) onChanged(selected);
+          },
+        ),
+      ],
+    );
   }
 }
 

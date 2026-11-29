@@ -31,12 +31,13 @@ radiomat/
     │   ├── ambient_colors.dart         # AmbientColors (Farbe 1 & Farbe 2), AmbientPreset (inkl. Custom-Presets)
     │   ├── favorite_slot.dart          # Einzelner Favoriten-Slot (RadioStation? station)
     │   ├── favorites_page.dart         # Favoriten-Seite mit 6 Slots (FavoritesPage.slotsPerPage = 6)
-    │   ├── radio_station.dart          # Sender-Datenmodell für radio-browser.info
-    │   └── radiomat_export.dart        # Export-/Import-Datenmodell mit schemaVersion (v2 inkl. customPresets)
+    │   ├── radio_station.dart          # Sender-Datenmodell (inkl. homepage, customLogoBase64, isCustom)
+    │   └── radiomat_export.dart        # Export-/Import-Datenmodell mit schemaVersion (v3 inkl. customStations & settings)
     ├── screens/
     │   └── home_screen.dart            # Haupt-Navigation (IndexedStack: Player, Senderliste, Einstellungen)
     ├── services/
     │   ├── ambient_provider.dart       # Globaler ChangeNotifier für Ambientebeleuchtung & Custom-Presets + SharedPreferences
+    │   ├── custom_stations_service.dart# Verwaltung & Persistierung eigener Radiosender
     │   ├── export_import_service.dart  # Export/Import als .radiomat-JSON über FilePicker
     │   ├── file_writer_stub.dart       # Web-Stub für Dateischreibzugriffe (kIsWeb-kompatibel)
     │   ├── file_writer_io.dart         # Native dart:io-Implementierung (Linux, Windows, Android)
@@ -44,21 +45,23 @@ radiomat/
     │   ├── icy_metadata_stub.dart      # Web-Stub für ICY-Stream-Metadaten
     │   ├── icy_metadata_io.dart        # Native ICY-StreamTitle-Parser (Icy-MetaData: 1 / icy-metaint)
     │   ├── image_loader_stub.dart      # Web-Stub für Logo-Bytes
-    │   ├── image_loader_io.dart        # Robuster nativer HTTP-Logo-Loader (HTTPS-Upgrade, Redirects, SSL-Toleranz)
-    │   ├── radio_browser_api.dart      # HTTP-Client für https://de1.api.radio-browser.info/json (Suche, Länder, Pagination)
-    │   └── radio_player_service.dart   # Plattformübergreifender Audio-Player (media_kit) + Live-ICY-Metadaten
+    │   ├── image_loader_io.dart        # Robuster nativer HTTP-Logo-Loader (HTTPS/HTTP-Wechsel, Redirects, Domain-Favicon-Fallback)
+    │   ├── radio_browser_api.dart      # HTTP-Client für https://de1.api.radio-browser.info/json (kontextbezogene Suche, Länder, Pagination)
+    │   ├── radio_player_service.dart   # Plattformübergreifender Audio-Player (media_kit) + erweiterter ICY-Parser
+    │   └── settings_service.dart       # Persistente Einstellungen (PlayerDisplayConfig für Header-Anzeigefelder)
     └── themes/
         ├── radiomat_theme.dart         # Abstrakte Basisklasse für alle Cockpit-Themes
         ├── theme_registry.dart         # Zentrale Registry zur Anmeldung & Auswahl von Themes
         └── mib2/                       # Referenz-Theme: VW Discover Media (MIB2 / MIB2.5)
             ├── mib2_theme.dart         # Theme-Definition & ThemeData-Builder
-            ├── mib2_radio_player_view.dart   # Hauptansicht (DAB+-Metadaten, Pfeiltasten, Long-Press-Favoriten)
-            ├── mib2_favorites_grid.dart      # Proportionale 6er-Favoriten-Kachelreihe (Desktop & Mobile)
-            ├── mib2_pagination_dots.dart     # Skalierte Seiten-Indikatoren
-            ├── mib2_bottom_bar.dart          # Untere Navigationsleiste (Play/Pause/Stop, Status, Liste, Setup)
-            ├── mib2_station_logo.dart        # Senderlogo-Darstellung mit In-Memory-Cache & Fallback-Icon
-            ├── mib2_station_list_view.dart   # Globale Suche, alle Länder/Bundesländer, Lazy Loading, Sofort-Wiedergabe
-            └── mib2_settings_view.dart       # Einstellungen (Ambientebeleuchtung, Custom-Presets, Seiten, Export/Import)
+            ├── mib2_radio_player_view.dart   # Hauptansicht (Vollbild-Skalierung, konfigurierbare Header-Felder, Pfeiltasten, Long-Press)
+            ├── mib2_favorites_grid.dart      # Dynamisch über volle Fensterbreite skalierte 6er-Favoriten-Kachelreihe
+            ├── mib2_pagination_dots.dart     # Dynamisch skalierte Seiten-Indikatoren
+            ├── mib2_bottom_bar.dart          # Dynamisch skalierte untere Navigationsleiste (Play/Pause/Stop, Status, Liste, Setup)
+            ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, nativer HTTP-Loader, Domain-Fallback, Web)
+            ├── mib2_station_list_view.dart   # Kontextbezogene Suche ("Suche"), Eigene Sender, alle Länder/Bundesländer, Lazy Loading
+            ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 256x256 PNG Base64-Skalierung)
+            └── mib2_settings_view.dart       # Einstellungen (Ambientebeleuchtung, Custom-Presets, Player-Anzeige, Eigene Sender, Export/Import)
 ```
 
 ---
@@ -81,27 +84,38 @@ Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben 
 - `backgroundColor`, `primaryTextColor`, `secondaryTextColor`, `fontFamily`: Basis-Layout-Eigenschaften.
 - Registrierung erfolgt zentral in `ThemeRegistry` (`lib/themes/theme_registry.dart`).
 
+### 3.3 Vollbild- & Desktop-Skalierung (MIB2)
+- Alle MIB2-Komponenten (`Mib2RadioPlayerView`, `Mib2FavoritesGrid`, `Mib2PaginationDots`, `Mib2BottomBar`) skalieren dynamisch über `LayoutBuilder` und `MediaQuery.sizeOf(context)` ohne künstliche `maxWidth`-Begrenzung.
+- Die 6 Favoriten-Kacheln nutzen die gesamte verfügbare Fensterbreite und -höhe proportional (mit Schutz gegen vertikales/horizontales Überlaufen auf kleinen Smartphone-Screens).
+
 ---
 
-## 4. Audio-Engine & Live-ICY-Metadaten
+## 4. Audio-Engine, ICY-Parser & Konfigurierbare Player-Anzeige
 
 - **`RadioPlayerService`** (`lib/services/radio_player_service.dart`):
   - Nutzt `media_kit` + `media_kit_libs_audio` für Android, Linux, Windows und Web (`MediaKit.ensureInitialized()` in `main.dart`).
   - Jeder Sender kann sofort per Klick abgespielt werden (`playStation`), ohne vorher als Favorit gespeichert zu sein.
   - Exponiert `isPlaying`, `isBuffering`, `errorMessage`, `artist` und `track`.
-- **ICY-Metadaten** (`icy_metadata_io.dart` / `icy_metadata_stub.dart`):
-  - Fragt auf nativen Plattformen den Stream mit `Icy-MetaData: 1` an, liest `icy-metaint`-Blöcke aus und parst `StreamTitle='Artist - Title';`.
-  - Im Player wird dies zweizeilig im DAB+-Stil dargestellt (Zeile 1: Interpret fett, Zeile 2: Titel/Sendungsinfo; Fallback auf Land/Codec/Bitrate).
+- **Erweiterter ICY-Metadaten-Parser** (`icy_metadata_io.dart` / `RadioPlayerService._parseStreamTitle`):
+  - Fragt auf nativen Plattformen den Stream mit `Icy-MetaData: 1` an und liest `icy-metaint`-Blöcke aus.
+  - Trennt `StreamTitle` anhand der Separatoren `' - '`, `' – '`, `'|'` (z. B. `INTERPRET|TITEL`) und `' / '` sauber in `artist` und `track` (inkl. Whitespace-Trimming).
+- **Frei konfigurierbare Header-Anzeige** (`SettingsService` / `PlayerDisplayConfig`):
+  - Im Setup lassen sich **Hauptzeile (groß)**, **Unterzeile 1 (fett)** und **Unterzeile 2 (dezent)** unabhängig belegen mit: *Sendername*, *Titel*, *Interpret*, *Land* oder *Aus (Nichts anzeigen)*.
+  - Striktes Feld-Mapping: Wenn *Titel* oder *Interpret* gewählt ist und noch keine ICY-Daten vorliegen, rutscht kein Land als Fallback nach.
 
 ---
 
-## 5. Datenmodelle
+## 5. Datenmodelle & Eigene Sender
 
-- **`RadioStation`** (`lib/models/radio_station.dart`): Sender von `radio-browser.info` (`stationUuid`, `name`, `urlResolved`, `favicon`, `country`, `state`, `tags`, `votes`, `codec`, `bitrate`).
+- **`RadioStation`** (`lib/models/radio_station.dart`):
+  - Felder: `stationUuid`, `name`, `urlResolved`, `favicon`, `homepage`, `country`, `state`, `tags`, `votes`, `codec`, `bitrate`, `customLogoBase64`, `isCustom`.
+  - **Eigene Sender** (`CustomStationsService`, `mib2_custom_station_dialog.dart`):
+    - Pflichtfelder: Sendername + Stream-URL (MP3/AAC/HLS).
+    - **Hybrid-Logo**: Entweder Web-URL (`favicon`) oder lokale Bilddatei (PNG/JPG/WebP), die plattformübergreifend über `dart:ui` auf max. `256x256 px` PNG herunterskaliert und als Base64 (`customLogoBase64`) direkt im Datenmodell gespeichert wird.
 - **`RadioCountry`** (`lib/services/radio_browser_api.dart`): Land mit `name`, `isoCode` und `stationCount`.
 - **`FavoriteSlot`** (`lib/models/favorite_slot.dart`): Einzelner Speicherplatz auf einer Favoriten-Seite (`station`, `isEmpty`, `isNotEmpty`).
 - **`FavoritesPage`** (`lib/models/favorites_page.dart`): Eine Seite mit fest `slotsPerPage = 6` Favoriten-Plätzen.
-- **`RadiomatExport`** (`lib/models/radiomat_export.dart`): Kapselt `schemaVersion` (aktuell `2`), `ambientColors`, `customPresets`, `favoritesPages`, `activeThemeId` und `settings` (abwärtskompatibel zu v1).
+- **`RadiomatExport`** (`lib/models/radiomat_export.dart`): Kapselt `schemaVersion` (aktuell `3`), `ambientColors`, `customPresets`, `favoritesPages`, `customStations`, `activeThemeId` und `settings` (abwärtskompatibel zu v1 & v2).
 
 ---
 
@@ -111,7 +125,7 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "ambientColors": {
     "primary": 4278235376,
     "accent": 4278221015
@@ -127,8 +141,23 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
       ]
     }
   ],
+  "customStations": [
+    {
+      "stationuuid": "custom_...",
+      "name": "Mein Webradio",
+      "url_resolved": "https://...",
+      "customLogoBase64": "...",
+      "isCustom": true
+    }
+  ],
   "activeThemeId": "mib2",
-  "settings": {}
+  "settings": {
+    "displayConfig": {
+      "mainLine": "stationName",
+      "subLine1": "title",
+      "subLine2": "artist"
+    }
+  }
 }
 ```
 
@@ -137,6 +166,6 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 ## 7. Umgesetzte Features
 
 - **MIB2 / MIB2.5 Referenz-Theme (`lib/themes/mib2/`)**:
-  - **Radio-Player**: Großer Sendername, zweizeilige DAB+-Titelanzeige (Interpret + Songtitel über ICY-Metadaten), funktionale `<` / `>`-Pfeiltasten zum Durchschalten der Favoriten über alle Seiten hinweg, proportional skalierte `PageView` mit je 6 Favoriten-Kacheln (Desktop & Mobile), Speichern des laufenden Senders per **Long-Press** direkt auf dem gewünschten Slot (mit visuellem Flash in Farbe 1), Löschen über kleines `×`, Play/Pause/Stop + Buffering-Anzeige in der vergrößerten Navigationsleiste.
-  - **Senderliste**: Dauerhaft erreichbare **globale Suchleiste** über alle Länder/Genres hinweg, umschaltbare Gliederung nach **Genre** und **allen Ländern** von `radio-browser.info` (`/json/countries`, sortierbar nach Senderanzahl oder Alphabet, inkl. der 16 deutschen Bundesländer), Lazy-Loading-Pagination beim Scrollen, robuster Logo-Loader (`image_loader_io.dart` mit HTTPS-Upgrade, Redirects & SSL-Toleranz) und Sofort-Wiedergabe beim Antippen.
-  - **Einstellungen**: Live-Ambientebeleuchtung (Standard-Presets, eigene Custom-Presets speichern/löschen, Color-Picker mit Hex-Eingabe), Verwaltung der Favoriten-Seitenanzahl sowie `.radiomat` Export & Import.
+  - **Radio-Player**: Vollbild-Skalierung ohne Breitenbegrenzung, frei konfigurierbare 3-zeilige Header-Anzeige, erweiterter ICY-Parser (`-`, `–`, `|`, `/`), funktionale `<` / `>`-Pfeiltasten zum Durchschalten der Favoriten über alle Seiten hinweg, Speichern des laufenden Senders per **Long-Press** (mit visuellem Flash in Farbe 1), Löschen über `×`, Play/Pause/Stop + Buffering-Anzeige in der skalierten Navigationsleiste.
+  - **Senderliste**: Schlichtes Suchfeld (**"Suche"**) mit **kontextbezogener Suche** (auf oberster Ebene global, innerhalb einer Kategorie/Region/Bundesland/Eigene Sender ausschließlich dort), eigene Kategorie **"Eigene Sender"** + `+`-Button, alle Länder von `radio-browser.info` (`/json/countries`, sortierbar nach Senderanzahl oder Alphabet, Deutschland mit 16 Bundesländern), Lazy-Loading-Pagination, verbesserter Logo-Loader (HTTP/HTTPS-Wechsel, Domain-Favicon-Fallback, Base64-Unterstützung) und Sofort-Wiedergabe beim Antippen.
+  - **Einstellungen**: Live-Ambientebeleuchtung (Standard-Presets, eigene Custom-Presets speichern/löschen, Color-Picker mit Hex-Eingabe), **Player-Anzeige**-Konfiguration, Verwaltung **Eigener Sender**, Favoriten-Seitenanzahl sowie vollständiger `.radiomat` Export & Import.

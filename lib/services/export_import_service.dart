@@ -4,8 +4,11 @@ import 'package:file_picker/file_picker.dart';
 import '../models/radiomat_export.dart';
 import '../models/ambient_colors.dart';
 import '../models/favorites_page.dart';
+import '../models/radio_station.dart';
 import 'ambient_provider.dart';
+import 'custom_stations_service.dart';
 import 'favorites_service.dart';
+import 'settings_service.dart';
 import 'file_writer_stub.dart' if (dart.library.io) 'file_writer_io.dart';
 
 /// Service für den Export und Import von .radiomat-Dateien.
@@ -15,6 +18,7 @@ class ExportImportService {
     required AmbientColors ambientColors,
     List<AmbientPreset> customPresets = const [],
     required List<FavoritesPage> favoritesPages,
+    List<RadioStation> customStations = const [],
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) {
@@ -22,6 +26,7 @@ class ExportImportService {
       ambientColors: ambientColors,
       customPresets: customPresets,
       favoritesPages: favoritesPages,
+      customStations: customStations,
       activeThemeId: activeThemeId,
       settings: settings,
     );
@@ -45,6 +50,7 @@ class ExportImportService {
     required AmbientColors ambientColors,
     List<AmbientPreset> customPresets = const [],
     required List<FavoritesPage> favoritesPages,
+    List<RadioStation> customStations = const [],
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) async {
@@ -52,6 +58,7 @@ class ExportImportService {
       ambientColors: ambientColors,
       customPresets: customPresets,
       favoritesPages: favoritesPages,
+      customStations: customStations,
       activeThemeId: activeThemeId,
       settings: settings,
     );
@@ -98,13 +105,26 @@ class ExportImportService {
     return null;
   }
 
-  /// Wendet importierte Daten auf die Services an.
+  /// Wendet importierte Daten auf alle Services an.
   static Future<void> applyImport(
     RadiomatExport data,
     AmbientProvider ambientProvider,
-    FavoritesService favoritesService,
-  ) async {
+    FavoritesService favoritesService, {
+    CustomStationsService? customStationsService,
+    SettingsService? settingsService,
+  }) async {
     await ambientProvider.importData(data.ambientColors, data.customPresets);
     await favoritesService.importPages(data.favoritesPages);
+    if (customStationsService != null) {
+      await customStationsService.importStations(data.customStations);
+    }
+    if (settingsService != null &&
+        data.settings['displayConfig'] is Map<String, dynamic>) {
+      await settingsService.importDisplayConfig(
+        PlayerDisplayConfig.fromJson(
+          data.settings['displayConfig'] as Map<String, dynamic>,
+        ),
+      );
+    }
   }
 }

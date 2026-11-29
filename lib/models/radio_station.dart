@@ -1,41 +1,83 @@
-/// Datenmodell für einen Radiosender (von radio-browser.info).
+/// Datenmodell für einen Radiosender (API-Sender oder eigener Sender).
 class RadioStation {
   final String stationUuid;
   final String name;
   final String urlResolved;
   final String favicon;
+  final String homepage;
   final String country;
   final String state;
   final String tags;
   final int votes;
   final String codec;
   final int bitrate;
+  final String customLogoBase64;
+  final bool isCustom;
 
   const RadioStation({
     required this.stationUuid,
     required this.name,
     required this.urlResolved,
     this.favicon = '',
+    this.homepage = '',
     this.country = '',
     this.state = '',
     this.tags = '',
     this.votes = 0,
     this.codec = '',
     this.bitrate = 0,
+    this.customLogoBase64 = '',
+    this.isCustom = false,
   });
+
+  RadioStation copyWith({
+    String? stationUuid,
+    String? name,
+    String? urlResolved,
+    String? favicon,
+    String? homepage,
+    String? country,
+    String? state,
+    String? tags,
+    int? votes,
+    String? codec,
+    int? bitrate,
+    String? customLogoBase64,
+    bool? isCustom,
+  }) {
+    return RadioStation(
+      stationUuid: stationUuid ?? this.stationUuid,
+      name: name ?? this.name,
+      urlResolved: urlResolved ?? this.urlResolved,
+      favicon: favicon ?? this.favicon,
+      homepage: homepage ?? this.homepage,
+      country: country ?? this.country,
+      state: state ?? this.state,
+      tags: tags ?? this.tags,
+      votes: votes ?? this.votes,
+      codec: codec ?? this.codec,
+      bitrate: bitrate ?? this.bitrate,
+      customLogoBase64: customLogoBase64 ?? this.customLogoBase64,
+      isCustom: isCustom ?? this.isCustom,
+    );
+  }
 
   factory RadioStation.fromJson(Map<String, dynamic> json) {
     return RadioStation(
       stationUuid: json['stationuuid'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      urlResolved: json['url_resolved'] as String? ?? json['url'] as String? ?? '',
+      urlResolved:
+          json['url_resolved'] as String? ?? json['url'] as String? ?? '',
       favicon: json['favicon'] as String? ?? '',
+      homepage: json['homepage'] as String? ?? '',
       country: json['country'] as String? ?? '',
       state: json['state'] as String? ?? '',
       tags: json['tags'] as String? ?? '',
       votes: json['votes'] as int? ?? 0,
       codec: json['codec'] as String? ?? '',
       bitrate: json['bitrate'] as int? ?? 0,
+      customLogoBase64: json['customLogoBase64'] as String? ?? '',
+      isCustom: json['isCustom'] as bool? ?? false,
     );
   }
 
@@ -45,12 +87,15 @@ class RadioStation {
       'name': name,
       'url_resolved': urlResolved,
       'favicon': favicon,
+      if (homepage.isNotEmpty) 'homepage': homepage,
       'country': country,
       'state': state,
       'tags': tags,
       'votes': votes,
       'codec': codec,
       'bitrate': bitrate,
+      if (customLogoBase64.isNotEmpty) 'customLogoBase64': customLogoBase64,
+      if (isCustom) 'isCustom': isCustom,
     };
   }
 

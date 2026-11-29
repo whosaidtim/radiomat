@@ -1,14 +1,16 @@
 import 'ambient_colors.dart';
 import 'favorites_page.dart';
+import 'radio_station.dart';
 
 /// Komplettes Export-/Import-Format für .radiomat-Dateien.
 class RadiomatExport {
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
 
   final int schemaVersion;
   final AmbientColors ambientColors;
   final List<AmbientPreset> customPresets;
   final List<FavoritesPage> favoritesPages;
+  final List<RadioStation> customStations;
   final String activeThemeId;
   final Map<String, dynamic> settings;
 
@@ -17,6 +19,7 @@ class RadiomatExport {
     required this.ambientColors,
     this.customPresets = const [],
     required this.favoritesPages,
+    this.customStations = const [],
     this.activeThemeId = 'mib2',
     this.settings = const {},
   });
@@ -27,6 +30,7 @@ class RadiomatExport {
       'ambientColors': ambientColors.toJson(),
       'customPresets': customPresets.map((p) => p.toJson()).toList(),
       'favoritesPages': favoritesPages.map((p) => p.toJson()).toList(),
+      'customStations': customStations.map((s) => s.toJson()).toList(),
       'activeThemeId': activeThemeId,
       'settings': settings,
     };
@@ -47,6 +51,11 @@ class RadiomatExport {
               ?.map((p) => FavoritesPage.fromJson(p as Map<String, dynamic>))
               .toList() ??
           [FavoritesPage()],
+      customStations: (json['customStations'] as List<dynamic>?)
+              ?.map((s) => RadioStation.fromJson(s as Map<String, dynamic>)
+                  .copyWith(isCustom: true))
+              .toList() ??
+          const [],
       activeThemeId: json['activeThemeId'] as String? ?? 'mib2',
       settings: json['settings'] as Map<String, dynamic>? ?? {},
     );

@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../services/ambient_provider.dart';
 
 /// Pagination-Punkte im MIB2-Stil unter den Favoriten-Kacheln.
-/// Skaliert proportional für Desktop- und Touch-Bedienung.
+/// Skaliert dynamisch mit der Fensterbreite.
 class Mib2PaginationDots extends StatelessWidget {
   final int pageCount;
   final int currentPage;
@@ -19,12 +19,11 @@ class Mib2PaginationDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isLarge = screenWidth >= 700;
+    final w = MediaQuery.sizeOf(context).width;
 
-    final activeSize = isLarge ? 14.0 : 11.0;
-    final inactiveSize = isLarge ? 10.0 : 8.0;
-    final horizontalMargin = isLarge ? 7.0 : 5.0;
+    final activeSize = (w * 0.012).clamp(11.0, 18.0);
+    final inactiveSize = (w * 0.0085).clamp(8.0, 13.0);
+    final horizontalMargin = (w * 0.006).clamp(5.0, 10.0);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -44,9 +43,8 @@ class Mib2PaginationDots extends StatelessWidget {
               height: isActive ? activeSize : inactiveSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isActive
-                    ? ambient.colors.accent
-                    : Colors.grey.shade700,
+                color:
+                    isActive ? ambient.colors.accent : Colors.grey.shade700,
                 boxShadow: isActive
                     ? [
                         BoxShadow(

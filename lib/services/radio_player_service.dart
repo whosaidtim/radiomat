@@ -93,14 +93,22 @@ class RadioPlayerService extends ChangeNotifier {
   }
 
   void _parseStreamTitle(String streamTitle) {
-    final separatorIndex = streamTitle.indexOf(' - ');
-    if (separatorIndex > 0 && separatorIndex < streamTitle.length - 3) {
-      _artist = streamTitle.substring(0, separatorIndex).trim();
-      _track = streamTitle.substring(separatorIndex + 3).trim();
-    } else {
-      _artist = null;
-      _track = streamTitle.trim();
+    final cleaned = streamTitle.trim();
+    const separators = [' - ', ' – ', '|', ' / '];
+    for (final sep in separators) {
+      final idx = cleaned.indexOf(sep);
+      if (idx > 0 && idx < cleaned.length - sep.length) {
+        final left = cleaned.substring(0, idx).trim();
+        final right = cleaned.substring(idx + sep.length).trim();
+        if (left.isNotEmpty && right.isNotEmpty) {
+          _artist = left;
+          _track = right;
+          return;
+        }
+      }
     }
+    _artist = null;
+    _track = cleaned;
   }
 
   /// Pausiert oder setzt die Wiedergabe fort.

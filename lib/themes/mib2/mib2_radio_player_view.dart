@@ -5,13 +5,13 @@ import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/favorites_service.dart';
 import '../../services/radio_player_service.dart';
+import '../../services/settings_service.dart';
 import '../mib2/mib2_favorites_grid.dart';
 import '../mib2/mib2_pagination_dots.dart';
 import '../mib2/mib2_bottom_bar.dart';
 
 /// Hauptansicht (Radio-Player) im MIB2-Stil.
-/// Oben Sendername + zweizeilige DAB+/ICY-Metadaten, Mitte Favoriten-PageView,
-/// unten Pagination-Dots & Navigationsleiste.
+/// Dynamische Vollbild-Skalierung + frei konfigurierbare Header-Anzeigefelder.
 class Mib2RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenStationList;
   final VoidCallback? onOpenSettings;
@@ -46,7 +46,6 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     super.dispose();
   }
 
-  /// Ermittelt, ob der aktuell laufende Sender auf der angezeigten Seite liegt.
   int? _findActiveSlotOnPage(
     FavoritesService favorites,
     int pageIdx,
@@ -64,7 +63,6 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     return null;
   }
 
-  /// Schaltet per < oder > zum vorherigen bzw. nächsten belegten Favoriten-Slot.
   void _stepFavorite(int direction) {
     final favorites = context.read<FavoritesService>();
     final player = context.read<RadioPlayerService>();
@@ -81,7 +79,6 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     }
 
     if (occupied.isEmpty) {
-      // Fallback: Seiten durchblättern, falls noch keine Favoriten belegt sind
       final targetPage = (_currentPage + direction).clamp(0, pages.length - 1);
       if (targetPage != _currentPage) {
         _pageController.animateToPage(
@@ -117,7 +114,6 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     player.playStation(target.station);
   }
 
-  /// Speichert den aktuell laufenden Sender per Long-Press direkt auf dem Slot.
   Future<void> _saveCurrentToSlot(int pageIdx, int slotIndex) async {
     final player = context.read<RadioPlayerService>();
     final favorites = context.read<FavoritesService>();
@@ -167,140 +163,153 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     }
   }
 
+  /// Löst das gewünschte Anzeige-Feld strikt nach Nutzerwahl auf.
+  /// Wenn für Titel/Interpret noch keine ICY-Daten vorliegen, rutscht NICHT das Land nach.
+  String _resolveField(
+    PlayerDisplayField field,
+    RadioStation station,
+    RadioPlayerService player,
+  ) {
+    switch (field) {
+      case PlayerDisplayField.stationName:
+        return station.name;
+      case PlayerDisplayField.title:
+        return player.track ?? '';
+      case PlayerDisplayField.artist:
+        return player.artist ?? '';
+      case PlayerDisplayField.country:
+        return [station.country, station.state]
+            .where((s) => s.isNotEmpty)
+            .join(' · ');
+      case PlayerDisplayField.none:
+        return '';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
     final favorites = context.watch<FavoritesService>();
     final player = context.watch<RadioPlayerService>();
+    final displayConfig = context.watch<SettingsService>().displayConfig;
     final pageCount = favorites.pages.length;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isLarge = screenWidth >= 700;
+
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width;
+    final h = size.height;
+
+    final headerHPad = (w * 0.025).clamp(10.0, 48.0);
+    final headerTopPad = (h * 0.022).clamp(10.0, 32.0);
+    final mainFontSize = (w * 0.024).clamp(21.0, 40.0);
+    final sub1FontSize = (w * 0.015).clamp(14.0, 24.0);
+    final sub2FontSize = (w * 0.0135).clamp(12.5, 20.0);
+    final arrowSize = (w * 0.028).clamp(28.0, 48.0);
 
     final currentStation = player.currentStation;
-    final stationName = currentStation?.name ?? 'Kein Sender gewählt';
 
-    // Zweizeilige DAB+-Anzeige: Interpret (Zeile 1) + Songtitel / Info (Zeile 2)
-    String line1 = '';
-    String line2 = '';
+    String mainText;
+    String sub1Text;
+    String sub2Text;
 
     if (currentStation != null) {
       if (player.errorMessage != null) {
-        line1 = 'Stream nicht erreichbar';
-        line2 = currentStation.country.isNotEmpty
-            ? currentStation.country
-            : 'Bitte anderen Sender wählen';
-      } else if (player.artist != null || player.track != null) {
-        line1 = player.artist ?? currentStation.country;
-        line2 = player.track ?? '';
+        mainText = currentStation.name;
+        sub1Text = 'Stream nicht erreichbar';
+        sub2Text = '';
       } else {
-        line1 = [currentStation.country, currentStation.state]
-            .where((s) => s.isNotEmpty)
-            .join(' · ');
-        if (currentStation.codec.isNotEmpty && currentStation.bitrate > 0) {
-          line2 =
-              '${currentStation.codec.toUpperCase()} · ${currentStation.bitrate} kbps';
-        } else {
-          line2 = player.isBuffering ? 'Verbinde Stream…' : 'Webradio Live-Stream';
-        }
+        mainText = _resolveField(displayConfig.mainLine, currentStation, player);
+        sub1Text = _resolveField(displayConfig.subLine1, currentStation, player);
+        sub2Text = _resolveField(displayConfig.subLine2, currentStation, player);
       }
     } else {
-      line1 = 'Wähle einen Favoriten oder öffne die Senderliste';
-      line2 = 'Tipp: Laufenden Sender per Long-Press auf einer Kachel speichern';
+      mainText = 'Kein Sender gewählt';
+      sub1Text = 'Wähle einen Favoriten oder öffne die Senderliste';
+      sub2Text = 'Tipp: Laufenden Sender per Long-Press auf einer Kachel speichern';
     }
 
     return Column(
       children: [
-        // Oberer Bereich: Sendername + Pfeiltasten (< / >) + zweizeilige DAB+-Metadaten
+        // Oberer Bereich: dynamisch skalierter Header mit konfigurierbaren Feldern
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            isLarge ? 32 : 12,
-            isLarge ? 20 : 12,
-            isLarge ? 32 : 12,
-            0,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1140),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.chevron_left_rounded,
-                        size: isLarge ? 36 : 30,
-                      ),
-                      color: Colors.white70,
-                      tooltip: 'Vorheriger Sender',
-                      onPressed: () => _stepFavorite(-1),
+          padding: EdgeInsets.fromLTRB(headerHPad, headerTopPad, headerHPad, 0),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.chevron_left_rounded,
+                      size: arrowSize,
                     ),
-                    Expanded(
-                      child: Text(
-                        stationName,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: isLarge ? 28 : 22,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    color: Colors.white70,
+                    tooltip: 'Vorheriger Sender',
+                    onPressed: () => _stepFavorite(-1),
+                  ),
+                  Expanded(
+                    child: Text(
+                      mainText,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: mainFontSize,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.chevron_right_rounded,
-                        size: isLarge ? 36 : 30,
-                      ),
-                      color: Colors.white70,
-                      tooltip: 'Nächster Sender',
-                      onPressed: () => _stepFavorite(1),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      Icons.chevron_right_rounded,
+                      size: arrowSize,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                // Zeile 1: Interpret / Artist (fett/hervorgehoben)
+                    color: Colors.white70,
+                    tooltip: 'Nächster Sender',
+                    onPressed: () => _stepFavorite(1),
+                  ),
+                ],
+              ),
+              if (displayConfig.subLine1 != PlayerDisplayField.none) ...[
+                SizedBox(height: (h * 0.006).clamp(3.0, 10.0)),
                 Text(
-                  line1,
+                  sub1Text,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: currentStation != null && player.artist != null
-                        ? Colors.white
-                        : const Color(0xFFCCCCCC),
-                    fontSize: isLarge ? 16 : 14,
-                    fontWeight: currentStation != null && player.artist != null
-                        ? FontWeight.w600
-                        : FontWeight.w500,
+                    color: Colors.white,
+                    fontSize: sub1FontSize,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 3),
-                // Zeile 2: Songtitel / Sendungsinfo
+              ],
+              if (displayConfig.subLine2 != PlayerDisplayField.none) ...[
+                SizedBox(height: (h * 0.004).clamp(2.0, 8.0)),
                 Text(
-                  line2,
+                  sub2Text,
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: const Color(0xFF999999),
-                    fontSize: isLarge ? 15 : 13,
+                    fontSize: sub2FontSize,
                   ),
                 ),
               ],
-            ),
+            ],
           ),
         ),
 
-        SizedBox(height: isLarge ? 18 : 12),
+        SizedBox(height: (h * 0.018).clamp(10.0, 24.0)),
 
-        // Trennlinie in Farbe 1
+        // Trennlinie in Farbe 1 über die gesamte Breite
         Container(
           height: 1.5,
-          margin: EdgeInsets.symmetric(horizontal: isLarge ? 28 : 16),
+          margin: EdgeInsets.symmetric(horizontal: headerHPad),
           color: ambient.colors.primary.withAlpha(140),
         ),
 
-        // Favoriten-PageView
+        // Favoriten-PageView (volle Breite & Höhe genutzt)
         Expanded(
           child: PageView.builder(
             controller: _pageController,
@@ -341,7 +350,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
 
         // Pagination-Dots
         Padding(
-          padding: EdgeInsets.only(bottom: isLarge ? 12 : 8),
+          padding: EdgeInsets.only(bottom: (h * 0.012).clamp(6.0, 16.0)),
           child: Mib2PaginationDots(
             pageCount: pageCount,
             currentPage: _currentPage,

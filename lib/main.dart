@@ -3,8 +3,10 @@ import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'screens/home_screen.dart';
 import 'services/ambient_provider.dart';
+import 'services/custom_stations_service.dart';
 import 'services/favorites_service.dart';
 import 'services/radio_player_service.dart';
+import 'services/settings_service.dart';
 import 'themes/theme_registry.dart';
 
 void main() {
@@ -22,6 +24,8 @@ class RadiomatApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AmbientProvider()),
         ChangeNotifierProvider(create: (_) => FavoritesService()),
+        ChangeNotifierProvider(create: (_) => CustomStationsService()),
+        ChangeNotifierProvider(create: (_) => SettingsService()),
         ChangeNotifierProvider(create: (_) => RadioPlayerService()),
       ],
       child: Consumer<AmbientProvider>(

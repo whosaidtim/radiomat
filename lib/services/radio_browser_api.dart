@@ -34,24 +34,39 @@ class RadioBrowserApi {
         'Content-Type': 'application/json',
       };
 
-  /// Globale Suche über alle Länder und Genres hinweg (Name oder Stichwort).
+  /// Kontextbezogene Suche: global oder innerhalb von [tag], [country] bzw. [state].
   static Future<List<RadioStation>> searchStations(
     String query, {
+    String? tag,
+    String? country,
+    String? state,
     int limit = 60,
     int offset = 0,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return [];
 
+    final params = <String, String>{
+      'name': trimmed,
+      'limit': '$limit',
+      'offset': '$offset',
+      'order': 'votes',
+      'reverse': 'true',
+      'hidebroken': 'true',
+    };
+    if (tag != null && tag.isNotEmpty) {
+      params['tag'] = tag;
+    }
+    if (country != null && country.isNotEmpty) {
+      params['countryExact'] = 'true';
+      params['country'] = country;
+    }
+    if (state != null && state.isNotEmpty) {
+      params['state'] = state;
+    }
+
     final uri = Uri.parse('$_baseUrl/stations/search').replace(
-      queryParameters: {
-        'name': trimmed,
-        'limit': '$limit',
-        'offset': '$offset',
-        'order': 'votes',
-        'reverse': 'true',
-        'hidebroken': 'true',
-      },
+      queryParameters: params,
     );
     return _fetchStations(uri);
   }

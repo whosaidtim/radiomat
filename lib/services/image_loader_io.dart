@@ -6,23 +6,33 @@ final HttpClient _logoHttpClient = HttpClient()
   ..badCertificateCallback = (_, _, _) => true;
 
 /// Lädt Logo-Bytes robust auf nativen Plattformen (Linux, Windows, Android)
-/// inklusive Toleranz für fehlerhafte SSL-Zertifikate und Redirects.
-Future<Uint8List?> fetchImageBytesNative(String url) async {
+/// inklusive HTTPS/HTTP-Wechsellogik, Redirects, SSL-Toleranz und optionalem
+/// Domain-Favicon-Fallback über [homepageUrl].
+Future<Uint8List?> fetchImageBytesNative(
+  String faviconUrl, {
+  String homepageUrl = '',
+}) async {
   Future<Uint8List?> tryFetch(String targetUrl) async {
     try {
       final uri = Uri.tryParse(targetUrl);
       if (uri == null || !uri.hasScheme) return null;
       final request = await _logoHttpClient.getUrl(uri);
-      request.headers.set('User-Agent', 'Radiomat/1.1.0 (Flutter)');
+      request.headers.set('User-Agent',
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Radiomat/1.2');
+      request.headers.set(
+          'Accept', 'image/avif,image/webp,image/apng,image/png,image/jpeg,image/*,*/*;q=0.8');
       request.followRedirects = true;
       request.maxRedirects = 5;
       final response = await request.close();
       if (response.statusCode >= 200 && response.statusCode < 300) {
+        final contentType =
+            response.headers.value(HttpHeaders.contentTypeHeader) ?? '';
+        if (contentType.contains('text/html')) return null;
         final bytes = await response.fold<List<int>>(
           <int>[],
           (prev, chunk) => prev..addAll(chunk),
         );
-        if (bytes.isNotEmpty) {
+        if (bytes.length > 32) {
           return Uint8List.fromList(bytes);
         }
       }
@@ -30,11 +40,33 @@ Future<Uint8List?> fetchImageBytesNative(String url) async {
     return null;
   }
 
-  // Bei http:// zuerst HTTPS versuchen, bei Fehlschlag auf HTTP zurückfallen
-  if (url.startsWith('http://')) {
-    final httpsUrl = 'https://${url.substring(7)}';
-    final httpsBytes = await tryFetch(httpsUrl);
-    if (httpsBytes != null) return httpsBytes;
+  final candidates = <String>[];
+  final trimmedFav = faviconUrl.trim();
+  if (trimmedFav.isNotEmpty) {
+    if (trimmedFav.startsWith('http://')) {
+      candidates.add('https://${trimmedFav.substring(7)}');
+      candidates.add(trimmedFav);
+    } else if (trimmedFav.startsWith('https://')) {
+      candidates.add(trimmedFav);
+      candidates.add('http://${trimmedFav.substring(8)}');
+    } else {
+      candidates.add(trimmedFav);
+    }
   }
-  return tryFetch(url);
+
+  final trimmedHome = homepageUrl.trim();
+  if (trimmedHome.isNotEmpty) {
+    final homeUri = Uri.tryParse(trimmedHome);
+    if (homeUri != null && homeUri.host.isNotEmpty) {
+      final scheme = homeUri.scheme.isNotEmpty ? homeUri.scheme : 'https';
+      candidates.add('$scheme://${homeUri.host}/apple-touch-icon.png');
+      candidates.add('$scheme://${homeUri.host}/favicon.ico');
+    }
+  }
+
+  for (final url in candidates) {
+    final bytes = await tryFetch(url);
+    if (bytes != null) return bytes;
+  }
+  return null;
 }
