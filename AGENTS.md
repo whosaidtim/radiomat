@@ -3,14 +3,14 @@
 > **VERBINDLICHE ANWEISUNG FÜR ALLE KI-AGENTEN (z. B. OpenCode, Antigravity, Codex, Claude):**
 > 1. **Aktualitätspflicht:** Diese Datei (`AGENTS.md`) MUSS bei jeder strukturellen Änderung, jedem neuen Modul/Theme/Service oder jeder neuen Funktion sauber, präzise und lesbar aktualisiert werden.
 > 2. **Git-Commit-Regel:** Alle Git-Commits in diesem Repository MÜSSEN zwingend auf **Deutsch** verfasst werden.
-> 3. **Plattform-Kompatibilität:** Alle Änderungen müssen für **Android, Linux, Windows und Web** sauber kompilieren (`kIsWeb` / bedingte Imports beachten, niemals `dart:io` direkt in plattformübergreifendem Code importieren).
+> 3. **Plattform-Kompatibilität:** Alle Änderungen müssen für **Android, Linux, Windows** sauber kompilieren (`kIsWeb` / bedingte Imports beachten, niemals `dart:io` direkt in plattformübergreifendem Code importieren). Web-Support wurde entfernt.
 > 4. **Theme-Regel:** In Themes dürfen **keine festen Akzentfarben** hartcodiert werden. Alle Akzente, Trennlinien, Fokus-Rahmen und Indikatoren müssen dynamisch über `AmbientProvider` / `AmbientColors` (`primary`, `accent`) bezogen werden.
 
 ---
 
 ## 1. Projektübersicht
 
-**Radiomat** ist eine Multi-Plattform-Flutter-App (Android, Linux, Windows, Web) für Webradio im Stil klassischer und moderner Fahrzeug-Infotainment-Cockpits. Die App trennt strikt zwischen Geschäftslogik/Datenmodellen, Audio-Engine, themenübergreifender Ambientebeleuchtung und modularen Cockpit-Themes.
+**Radiomat** ist eine Multi-Plattform-Flutter-App (Android, Linux, Windows) für Webradio im Stil klassischer und moderner Fahrzeug-Infotainment-Cockpits. Die App trennt strikt zwischen Geschäftslogik/Datenmodellen, Audio-Engine, themenübergreifender Ambientebeleuchtung und modularen Cockpit-Themes.
 
 ---
 
@@ -24,7 +24,6 @@ radiomat/
 ├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission)
 ├── linux/                              # Linux-Desktop-Konfiguration
 ├── windows/                            # Windows-Desktop-Konfiguration
-├── web/                                # Web-Plattformkonfiguration
 └── lib/
     ├── main.dart                       # App-Einstiegspunkt, MediaKit.ensureInitialized(), MultiProvider
     ├── models/
@@ -39,12 +38,10 @@ radiomat/
     │   ├── ambient_provider.dart       # Globaler ChangeNotifier für Ambientebeleuchtung & Custom-Presets + SharedPreferences
     │   ├── custom_stations_service.dart# Verwaltung & Persistierung eigener Radiosender
     │   ├── export_import_service.dart  # Export/Import als .radiomat-JSON über FilePicker
-    │   ├── file_writer_stub.dart       # Web-Stub für Dateischreibzugriffe (kIsWeb-kompatibel)
     │   ├── file_writer_io.dart         # Native dart:io-Implementierung (Linux, Windows, Android)
     │   ├── favorites_service.dart      # Verwaltung & Persistierung der Favoriten-Seiten
     │   ├── icy_metadata_stub.dart      # Web-Stub für ICY-Stream-Metadaten
     │   ├── icy_metadata_io.dart        # Native ICY-StreamTitle-Parser (Icy-MetaData: 1 / icy-metaint)
-    │   ├── image_loader_stub.dart      # Web-Stub für Logo-Bytes
     │   ├── image_loader_io.dart        # Robuster nativer HTTP-Logo-Loader (HTTPS/HTTP-Wechsel, Redirects, Domain-Favicon-Fallback)
     │   ├── radio_browser_api.dart      # HTTP-Client für https://de1.api.radio-browser.info/json (kontextbezogene Suche, Länder, Pagination)
     │   ├── radio_player_service.dart   # Plattformübergreifender Audio-Player (media_kit) + erweiterter ICY-Parser
@@ -54,14 +51,14 @@ radiomat/
         ├── theme_registry.dart         # Zentrale Registry zur Anmeldung & Auswahl von Themes
         └── mib2/                       # Referenz-Theme: VW Discover Media (MIB2 / MIB2.5)
             ├── mib2_theme.dart         # Theme-Definition & ThemeData-Builder
-            ├── mib2_radio_player_view.dart   # Hauptansicht (Vollbild-Skalierung, konfigurierbare Header-Felder, Pfeiltasten, Long-Press)
+            ├── mib2_radio_player_view.dart   # Hauptansicht (Vollbild-Skalierung, konfigurierbare Header-Felder, Pfeiltasten, Long-Press, Swipe zwischen Seiten)
             ├── mib2_favorites_grid.dart      # Dynamisch über volle Fensterbreite skalierte 6er-Favoriten-Kachelreihe
             ├── mib2_pagination_dots.dart     # Dynamisch skalierte Seiten-Indikatoren
             ├── mib2_bottom_bar.dart          # Dynamisch skalierte untere Navigationsleiste (Play/Pause/Stop, Status, Liste, Setup)
-            ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, nativer HTTP-Loader, Domain-Fallback, Web)
+            ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, nativer HTTP-Loader, Domain-Fallback, konsistente quadratische Darstellung mit BoxFit.cover, Mindestauflösung 500px für eigene Sender)
             ├── mib2_station_list_view.dart   # Kontextbezogene Suche ("Suche"), Eigene Sender, alle Länder/Bundesländer, Lazy Loading
-            ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 256x256 PNG Base64-Skalierung)
-            └── mib2_settings_view.dart       # Einstellungen (Ambientebeleuchtung, Custom-Presets, Player-Anzeige, Eigene Sender, Export/Import)
+            ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 500x500 PNG Base64-Skalierung)
+            └── mib2_settings_view.dart       # Einstellungen (Ambientebeleuchtung, Custom-Presets, Player-Anzeige, Eigene Sender, Favoriten-Seitenanzahl, Einzelnes & vollständiges Löschen der Favoriten, Export/Import)
 ```
 
 ---
@@ -93,7 +90,7 @@ Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben 
 ## 4. Audio-Engine, ICY-Parser & Konfigurierbare Player-Anzeige
 
 - **`RadioPlayerService`** (`lib/services/radio_player_service.dart`):
-  - Nutzt `media_kit` + `media_kit_libs_audio` für Android, Linux, Windows und Web (`MediaKit.ensureInitialized()` in `main.dart`).
+  - Nutzt `media_kit` + `media_kit_libs_audio` für Android, Linux, Windows (`MediaKit.ensureInitialized()` in `main.dart`).
   - Jeder Sender kann sofort per Klick abgespielt werden (`playStation`), ohne vorher als Favorit gespeichert zu sein.
   - Exponiert `isPlaying`, `isBuffering`, `errorMessage`, `artist` und `track`.
 - **Erweiterter ICY-Metadaten-Parser** (`icy_metadata_io.dart` / `RadioPlayerService._parseStreamTitle`):
@@ -111,7 +108,7 @@ Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben 
   - Felder: `stationUuid`, `name`, `urlResolved`, `favicon`, `homepage`, `country`, `state`, `tags`, `votes`, `codec`, `bitrate`, `customLogoBase64`, `isCustom`.
   - **Eigene Sender** (`CustomStationsService`, `mib2_custom_station_dialog.dart`):
     - Pflichtfelder: Sendername + Stream-URL (MP3/AAC/HLS).
-    - **Hybrid-Logo**: Entweder Web-URL (`favicon`) oder lokale Bilddatei (PNG/JPG/WebP), die plattformübergreifend über `dart:ui` auf max. `256x256 px` PNG herunterskaliert und als Base64 (`customLogoBase64`) direkt im Datenmodell gespeichert wird.
+    - **Hybrid-Logo**: Entweder Web-URL (`favicon`) oder lokale Bilddatei (PNG/JPG/WebP), die plattformübergreifend über `dart:ui` auf max. `500x500 px` PNG herunterskaliert und als Base64 (`customLogoBase64`) direkt im Datenmodell gespeichert wird.
 - **`RadioCountry`** (`lib/services/radio_browser_api.dart`): Land mit `name`, `isoCode` und `stationCount`.
 - **`FavoriteSlot`** (`lib/models/favorite_slot.dart`): Einzelner Speicherplatz auf einer Favoriten-Seite (`station`, `isEmpty`, `isNotEmpty`).
 - **`FavoritesPage`** (`lib/models/favorites_page.dart`): Eine Seite mit fest `slotsPerPage = 6` Favoriten-Plätzen.
@@ -121,7 +118,7 @@ Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben 
 
 ## 6. `.radiomat` Export- & Import-Format
 
-Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Export und Import läuft plattformübergreifend über `ExportImportService` (`file_picker` + bedingter Import `file_writer_stub.dart` / `file_writer_io.dart`):
+Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Export und Import läuft plattformübergreifend über `ExportImportService` (`file_picker` + `file_writer_io.dart`):
 
 ```json
 {
@@ -166,6 +163,24 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 ## 7. Umgesetzte Features
 
 - **MIB2 / MIB2.5 Referenz-Theme (`lib/themes/mib2/`)**:
-  - **Radio-Player**: Vollbild-Skalierung ohne Breitenbegrenzung, frei konfigurierbare 3-zeilige Header-Anzeige, erweiterter ICY-Parser (`-`, `–`, `|`, `/`), funktionale `<` / `>`-Pfeiltasten zum Durchschalten der Favoriten über alle Seiten hinweg, **Horizontales Wischen (Swipe)** zwischen den Favoriten-Seiten, Speichern des laufenden Senders per **Long-Press** auf leeren Slot (mit visuellem Flash in Farbe 1), Long-Press auf belegten Slot öffnet Dialog mit „Überschreiben“ oder „Löschen“ (einzelnes Löschen), Löschen aller Favoriten über das **Setup** („Alle Favoriten löschen“ mit Bestätigungsdialog), Play/Pause/Stop + Buffering-Anzeige in der skalierten Navigationsleiste.
+  - **Radio-Player**: Vollbild-Skalierung ohne Breitenbegrenzung, frei konfigurierbare 3-zeilige Header-Anzeige, erweiterter ICY-Parser (`-`, `–`, `|`, `/`), funktionale `<` / `>`-Pfeiltasten zum Durchschalten der Favoriten über alle Seiten hinweg, **horizontales Wischen (Swipe)** zwischen den Favoriten-Seiten, Speichern des laufenden Senders per **Long-Press** auf leeren Slot (mit visuellem Flash in Farbe 1), Long-Press auf belegten Slot öffnet Dialog mit „Überschreiben“ oder „Löschen“ (einzelnes Löschen), Löschen aller Favoriten über das **Setup** („Alle Favoriten löschen“ mit Bestätigungsdialog), Play/Pause/Stop + Buffering-Anzeige in der skalierten Navigationsleiste.
   - **Senderliste**: Schlichtes Suchfeld (**"Suche"**) mit **kontextbezogener Suche** (auf oberster Ebene global, innerhalb einer Kategorie/Region/Bundesland/Eigene Sender ausschließlich dort), eigene Kategorie **"Eigene Sender"** + `+`-Button, alle Länder von `radio-browser.info` (`/json/countries`, sortierbar nach Senderanzahl oder Alphabet, Deutschland mit 16 Bundesländern), Lazy-Loading-Pagination, **robuster Logo-Loader** (HTTP/HTTPS-Wechsel, Domain-Favicon-Fallback über `homepageUrl` und über die Sender-Domain der Stream-URL bei leerem `favicon`, Base64-Unterstützung), **zeitgesteuerte API-Anfragen mit Timeout und typsicheres JSON-Parsing** (Web-Crash-Schutz bei leeren/Unerwarteten Antworten) und Sofort-Wiedergabe beim Antippen.
   - **Einstellungen**: Live-Ambientebeleuchtung (Standard-Presets, eigene Custom-Presets speichern/löschen, Color-Picker mit Hex-Eingabe), **Player-Anzeige**-Konfiguration, Verwaltung **Eigener Sender**, Favoriten-Seitenanzahl sowie vollständiger `.radiomat` Export & Import.
+
+### 7.1 Logo-Richtlinien & Auflösung
+- **Eigene Sender**: Lokale Bilder werden auf **500x500 px** PNG herunterskaliert und als Base64 gespeichert (Mindestauflösung, keine niedrigen Auflösungen erlaubt).
+- **Web-Favicons**: Werden über den nativen HTTP-Loader geladen (Favicon, apple-touch-icon, Domain-Fallback). Da Favicons oft klein sind, wird beim Laden versucht, die bestmögliche Auflösung zu erhal­ten; runde Logos werden durch `BoxFit.cover` in die quadratische Kachel eingefügt (kein „drum herum stehen“ mehr).
+- **Konsistente Darstellung**: Alle Logos werden quadratisch mit abgerundeten Ecken (`BorderRadius.circular(8)`) dargestellt, unabhängig davon ob das Original rund oder eckig ist.
+
+### 7.2 Kostenlose Web-API für Senderlogos
+Es gibt **keine spezifische kostenlose Radio-Logo-API**. Die verfügbaren Quellen sind:
+- **radio-browser.info**: Liefert `favicon` URLs pro Sender (meist kleine 16x16/32x32 px Favicons).
+- **Domain-Favicon-Fallback**: `https://<domain>/favicon.ico` oder `apple-touch-icon.png` (oft 180x180 px).
+- **Eigene Sender**: Nutzer laden eigene Logos hoch (mindestens 500x500 px empfohlen), die als Base64 in der App gespeichert werden.
+
+---
+
+## 8. Plattform-spezifische Hinweise
+
+- **Web-Support**: Entfernt. Alle `kIsWeb`-Bedingungen, `cached_network_image` und Web-Stubs (`image_loader_stub.dart`, `file_writer_stub.dart`) wurden entfernt. Die App läuft nur auf Android, Linux und Windows.
+- **`dart:io`**: Nur in plattform-spezifischen Implementierungen (`file_writer_io.dart`, `image_loader_io.dart`) verwendet, nie in gemeinsamem UI-Code.

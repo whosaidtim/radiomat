@@ -8,7 +8,7 @@ import '../../models/radio_station.dart';
 import 'mib2_station_logo.dart';
 
 /// Dialog zum Anlegen oder Bearbeiten eines eigenen Radiosenders
-/// inklusive Hybrid-Logo (Web-URL oder lokale Bilddatei als 256x256 PNG Base64).
+/// inklusive Hybrid-Logo (Web-URL oder lokale Bilddatei als 500x500 PNG Base64).
 Future<RadioStation?> showCustomStationDialog(
   BuildContext context, {
   required Color accentColor,
@@ -98,7 +98,7 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
       final frame = await codec.getNextFrame();
       final srcImage = frame.image;
 
-      const maxDim = 256;
+      const maxDim = 500;
       final srcW = srcImage.width.toDouble();
       final srcH = srcImage.height.toDouble();
       final scale = math.min(maxDim / srcW, maxDim / srcH).clamp(0.0, 1.0);

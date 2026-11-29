@@ -1,9 +1,7 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../../services/image_loader_stub.dart'
-    if (dart.library.io) '../../services/image_loader_io.dart';
+import '../../services/image_loader_io.dart';
 
 /// In-Memory-Cache für geladene Senderlogo-Bytes (inkl. Negativ-Cache).
 final Map<String, Uint8List?> _logoCache = {};
@@ -11,7 +9,9 @@ final Map<String, Uint8List?> _logoCache = {};
 /// Senderlogo-Widget mit Hybrid-Unterstützung:
 /// 1. Eingebettetes Base64-Logo (für eigene Sender)
 /// 2. Robuster nativer HTTP-Loader (HTTPS/HTTP-Fallback, Redirects, Domain-Favicon)
-/// 3. Web-Fallback über CachedNetworkImage
+/// Bei leerem favicon wird auf die Domain der Stream-URL oder der Homepage ausgewichen.
+/// Alle Logos werden konsistent quadratisch mit abgerundeten Ecken dargestellt
+/// (BoxFit.cover, damit runde Logos die Fläche ausfüllen und nicht drum herum stehen).
 class Mib2StationLogo extends StatefulWidget {
   final String faviconUrl;
   final String homepageUrl;
@@ -27,6 +27,9 @@ class Mib2StationLogo extends StatefulWidget {
     this.customLogoBase64 = '',
     this.size = 48,
   });
+
+  /// Mindestauflösung für geladene Logos (in px).
+  static const double minLogoSize = 500;
 
   @override
   State<Mib2StationLogo> createState() => _Mib2StationLogoState();
@@ -79,7 +82,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
 
     final url = widget.faviconUrl.trim();
     final home = _effectiveHomepage;
-    if ((url.isEmpty && home.isEmpty) || kIsWeb) return;
+    if (url.isEmpty && home.isEmpty) return;
 
     if (_logoCache.containsKey(_cacheKey)) {
       final cached = _logoCache[_cacheKey];
@@ -116,17 +119,12 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     if (widget.customLogoBase64.isNotEmpty) {
       try {
         final decoded = base64Decode(widget.customLogoBase64);
-        return Container(
-          width: widget.size,
-          height: widget.size,
-          color: const Color(0xFF1F1F1F),
-          padding: EdgeInsets.all(widget.size * 0.05),
-          child: Image.memory(
+        return _buildLogoImage(
+          Image.memory(
             decoded,
             width: widget.size,
             height: widget.size,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => _fallbackIcon(),
+            fit: BoxFit.cover,
           ),
         );
       } catch (_) {}
@@ -138,43 +136,17 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
       return _fallbackIcon();
     }
 
-    if (kIsWeb) {
-      String webUrl = url;
-      if (webUrl.isEmpty && home.isNotEmpty) {
-        final uri = Uri.tryParse(home);
-        if (uri != null && uri.host.isNotEmpty) {
-          webUrl = 'https://${uri.host}/favicon.ico';
-        }
-      }
-      if (webUrl.isEmpty) return _fallbackIcon();
-      final safeUrl =
-          webUrl.startsWith('http://') ? 'https://${webUrl.substring(7)}' : webUrl;
-      return CachedNetworkImage(
-        imageUrl: safeUrl,
-        width: widget.size,
-        height: widget.size,
-        fit: BoxFit.contain,
-        placeholder: (context, _) => _loadingPlaceholder(),
-        errorWidget: (context, _, _) => _fallbackIcon(),
-      );
-    }
-
     if (_loading) {
       return _loadingPlaceholder();
     }
 
     if (_bytes != null) {
-      return Container(
-        width: widget.size,
-        height: widget.size,
-        color: const Color(0xFF1F1F1F),
-        padding: EdgeInsets.all(widget.size * 0.05),
-        child: Image.memory(
+      return _buildLogoImage(
+        Image.memory(
           _bytes!,
           width: widget.size,
           height: widget.size,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => _fallbackIcon(),
+          fit: BoxFit.cover,
         ),
       );
     }
@@ -182,31 +154,52 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     return _fallbackIcon();
   }
 
+  /// Baut die Logo-Anzeige konsistent quadratisch mit abgerundeten Ecken.
+  /// BoxFit.cover sorgt dafür, dass runde Logos die Fläche ausfüllen
+  /// und nicht drum herum stehen.
+  Widget _buildLogoImage(Widget child) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        color: const Color(0xFF1F1F1F),
+        child: child,
+      ),
+    );
+  }
+
   Widget _fallbackIcon() {
-    return Container(
-      width: widget.size,
-      height: widget.size,
-      color: const Color(0xFF333333),
-      child: Icon(
-        Icons.radio_rounded,
-        color: Colors.grey.shade600,
-        size: widget.size * 0.5,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        color: const Color(0xFF333333),
+        child: Icon(
+          Icons.radio_rounded,
+          color: Colors.grey.shade600,
+          size: widget.size * 0.5,
+        ),
       ),
     );
   }
 
   Widget _loadingPlaceholder() {
-    return Container(
-      width: widget.size,
-      height: widget.size,
-      color: const Color(0xFF2B2B2B),
-      child: Center(
-        child: SizedBox(
-          width: widget.size * 0.28,
-          height: widget.size * 0.28,
-          child: const CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.grey,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        color: const Color(0xFF2B2B2B),
+        child: Center(
+          child: SizedBox(
+            width: widget.size * 0.28,
+            height: widget.size * 0.28,
+            child: const CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.grey,
+            ),
           ),
         ),
       ),

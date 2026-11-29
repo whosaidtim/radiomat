@@ -4,3 +4,5 @@
 .packages
 build/
 pubspec.lock
+# Widget Preview related
+.widget_preview/

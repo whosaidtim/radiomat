@@ -9,7 +9,7 @@ import 'ambient_provider.dart';
 import 'custom_stations_service.dart';
 import 'favorites_service.dart';
 import 'settings_service.dart';
-import 'file_writer_stub.dart' if (dart.library.io) 'file_writer_io.dart';
+import 'file_writer_io.dart';
 
 /// Service für den Export und Import von .radiomat-Dateien.
 class ExportImportService {
@@ -72,7 +72,7 @@ class ExportImportService {
         allowedExtensions: ['radiomat'],
         bytes: bytes,
       );
-      if (result != null && !kIsWeb) {
+      if (result != null) {
         await writeFileBytes(result, bytes);
       }
       return result != null;
