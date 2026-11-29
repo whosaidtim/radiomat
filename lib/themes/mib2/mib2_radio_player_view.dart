@@ -340,8 +340,6 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                   },
                   onSlotLongPress: (slotIndex) =>
                       _saveCurrentToSlot(pageIdx, slotIndex),
-                  onSlotClear: (slotIndex) =>
-                      favorites.removeFavorite(pageIdx, slotIndex),
                 ),
               );
             },

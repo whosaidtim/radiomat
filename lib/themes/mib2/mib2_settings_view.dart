@@ -330,6 +330,8 @@ class Mib2SettingsView extends StatelessWidget {
               const SizedBox(height: 8),
               Consumer<FavoritesService>(
                 builder: (context, fav, _) {
+                  final hasFavorites =
+                      fav.pages.any((p) => p.slots.any((s) => s.isNotEmpty));
                   return Row(
                     children: [
                       Text(
@@ -343,6 +345,14 @@ class Mib2SettingsView extends StatelessWidget {
                             color: Colors.red),
                         onPressed: fav.pageCount > 1
                             ? () => fav.removeLastPage()
+                            : null,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_forever,
+                            color: Colors.redAccent),
+                        tooltip: 'Alle Favoriten löschen',
+                        onPressed: hasFavorites
+                            ? () => _showClearFavoritesDialog(context, fav)
                             : null,
                       ),
                       IconButton(
@@ -496,6 +506,53 @@ class Mib2SettingsView extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Konfiguration erfolgreich importiert'),
+          ),
+        );
+      }
+    }
+  }
+
+  /// Bestätigungsdialog zum Löschen aller Favoriten-Slots auf allen Seiten.
+  /// (Ersetzt das frühere direkte Löschen über das „x“ auf den Kacheln.)
+  Future<void> _showClearFavoritesDialog(
+      BuildContext context, FavoritesService fav) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF222222),
+        title: const Text(
+          'Alle Favoriten löschen',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'Wirklich alle gespeicherten Favoriten auf allen Seiten löschen?\nDies lässt sich nicht rückgängig machen.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Löschen',
+              style: TextStyle(
+                  color: Colors.redAccent,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true && context.mounted) {
+      await fav.clearAllFavorites();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Alle Favoriten gelöscht'),
+            duration: Duration(seconds: 2),
           ),
         );
       }

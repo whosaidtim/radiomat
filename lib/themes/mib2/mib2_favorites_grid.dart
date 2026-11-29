@@ -15,7 +15,6 @@ class Mib2FavoritesGrid extends StatelessWidget {
   final int? flashSlotIndex;
   final void Function(int slotIndex)? onSlotTap;
   final void Function(int slotIndex)? onSlotLongPress;
-  final void Function(int slotIndex)? onSlotClear;
 
   const Mib2FavoritesGrid({
     super.key,
@@ -24,7 +23,6 @@ class Mib2FavoritesGrid extends StatelessWidget {
     this.flashSlotIndex,
     this.onSlotTap,
     this.onSlotLongPress,
-    this.onSlotClear,
   });
 
   @override
@@ -77,8 +75,6 @@ class Mib2FavoritesGrid extends StatelessWidget {
                     primaryColor: ambient.colors.primary,
                     onTap: () => onSlotTap?.call(i),
                     onLongPress: () => onSlotLongPress?.call(i),
-                    onClear:
-                        slot.isNotEmpty ? () => onSlotClear?.call(i) : null,
                   ),
                 );
               }),
@@ -99,7 +95,6 @@ class _FavoriteSlotTile extends StatelessWidget {
   final Color primaryColor;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
-  final VoidCallback? onClear;
 
   const _FavoriteSlotTile({
     required this.slot,
@@ -110,7 +105,6 @@ class _FavoriteSlotTile extends StatelessWidget {
     required this.primaryColor,
     this.onTap,
     this.onLongPress,
-    this.onClear,
   });
 
   @override
@@ -148,51 +142,24 @@ class _FavoriteSlotTile extends StatelessWidget {
                       ]
                     : null,
               ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: slot.isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: Mib2StationLogo(
-                              faviconUrl: slot.station!.favicon,
-                              homepageUrl: slot.station!.homepage,
-                              customLogoBase64:
-                                  slot.station!.customLogoBase64,
-                              size: tileSize,
-                            ),
-                          )
-                        : Center(
-                            child: Icon(
-                              Icons.add_rounded,
-                              color: Colors.grey.shade700,
-                              size: tileSize * 0.36,
-                            ),
-                          ),
-                  ),
-                  if (slot.isNotEmpty && onClear != null)
-                    Positioned(
-                      top: 3,
-                      right: 3,
-                      child: InkWell(
-                        onTap: onClear,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          padding: const EdgeInsets.all(2.5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(160),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.close,
-                            size: (tileSize * 0.15).clamp(11.0, 18.0),
-                            color: Colors.white70,
-                          ),
-                        ),
+              child: slot.isNotEmpty
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Mib2StationLogo(
+                        faviconUrl: slot.station!.favicon,
+                        homepageUrl: slot.station!.homepage,
+                        streamUrl: slot.station!.urlResolved,
+                        customLogoBase64: slot.station!.customLogoBase64,
+                        size: tileSize,
+                      ),
+                    )
+                  : Center(
+                      child: Icon(
+                        Icons.add_rounded,
+                        color: Colors.grey.shade700,
+                        size: tileSize * 0.36,
                       ),
                     ),
-                ],
-              ),
             ),
             SizedBox(height: (tileSize * 0.06).clamp(4.0, 10.0)),
             Text(

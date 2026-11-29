@@ -63,6 +63,13 @@ class FavoritesService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Leert alle Favoriten-Slots auf allen Seiten.
+  Future<void> clearAllFavorites() async {
+    _pages = List.generate(_pages.length, (_) => FavoritesPage());
+    await _save();
+    notifyListeners();
+  }
+
   /// Fügt eine neue leere Favoriten-Seite hinzu.
   Future<void> addPage() async {
     if (_pages.length >= maxPages) return;

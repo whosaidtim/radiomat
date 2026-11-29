@@ -15,6 +15,7 @@ final Map<String, Uint8List?> _logoCache = {};
 class Mib2StationLogo extends StatefulWidget {
   final String faviconUrl;
   final String homepageUrl;
+  final String streamUrl;
   final String customLogoBase64;
   final double size;
 
@@ -22,6 +23,7 @@ class Mib2StationLogo extends StatefulWidget {
     super.key,
     required this.faviconUrl,
     this.homepageUrl = '',
+    this.streamUrl = '',
     this.customLogoBase64 = '',
     this.size = 48,
   });
@@ -35,7 +37,23 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   bool _loading = false;
   bool _failed = false;
 
-  String get _cacheKey => '${widget.faviconUrl}|${widget.homepageUrl}';
+  String get _cacheKey =>
+      '${widget.faviconUrl}|${widget.homepageUrl}|${widget.streamUrl}';
+
+  /// Effektive Homepage-URL: eigene Homepage, sonst aus dem Stream-URL
+  /// abgeleitete Domain (Domain-Favicon-Fallback bei leerem favicon).
+  String get _effectiveHomepage {
+    final home = widget.homepageUrl.trim();
+    if (home.isNotEmpty) return home;
+    final stream = widget.streamUrl.trim();
+    if (stream.isNotEmpty) {
+      final uri = Uri.tryParse(stream);
+      if (uri != null && uri.host.isNotEmpty) {
+        return 'https://${uri.host}';
+      }
+    }
+    return '';
+  }
 
   @override
   void initState() {
@@ -48,6 +66,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.faviconUrl != widget.faviconUrl ||
         oldWidget.homepageUrl != widget.homepageUrl ||
+        oldWidget.streamUrl != widget.streamUrl ||
         oldWidget.customLogoBase64 != widget.customLogoBase64) {
       _bytes = null;
       _failed = false;
@@ -59,7 +78,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     if (widget.customLogoBase64.isNotEmpty) return;
 
     final url = widget.faviconUrl.trim();
-    final home = widget.homepageUrl.trim();
+    final home = _effectiveHomepage;
     if ((url.isEmpty && home.isEmpty) || kIsWeb) return;
 
     if (_logoCache.containsKey(_cacheKey)) {
@@ -114,7 +133,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     }
 
     final url = widget.faviconUrl.trim();
-    final home = widget.homepageUrl.trim();
+    final home = _effectiveHomepage;
     if ((url.isEmpty && home.isEmpty) || _failed) {
       return _fallbackIcon();
     }
