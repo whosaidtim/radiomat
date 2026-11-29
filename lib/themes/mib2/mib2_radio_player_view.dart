@@ -1,4 +1,5 @@
 import "../../services/custom_stations_service.dart";
+import "mib2_custom_station_dialog.dart";
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -169,6 +170,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
   Future<void> _showSlotLongPressDialog(
       int pageIdx, int slotIndex, RadioStation station) async {
     final ambient = context.read<AmbientProvider>();
+    final customStations = context.read<CustomStationsService>();
     final favorites = context.read<FavoritesService>();
     final action = await showDialog<String>(
       context: context,
@@ -186,6 +188,16 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'cancel'),
             child: const Text('Abbrechen'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'edit'),
+            child: Text(
+              'Bearbeiten',
+              style: TextStyle(
+                  color: ambient.colors.primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'delete'),
@@ -211,7 +223,17 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
       ),
     );
 
-    if (action == 'delete') {
+    if (action == 'edit') {
+      // Öffne den Custom-Station-Dialog zum Bearbeiten
+      final result = await showCustomStationDialog(
+        context,
+        accentColor: ambient.colors.primary,
+        existing: station,
+      );
+      if (result != null) {
+        await customStations.setOverride(result);
+      }
+    } else if (action == 'delete') {
       await favorites.removeFavorite(pageIdx, slotIndex);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -11,6 +11,7 @@ class RadioStation {
   final int votes;
   final String codec;
   final int bitrate;
+  final int borderRadius;
   final String customLogoBase64;
   final bool isCustom;
 
@@ -26,6 +27,7 @@ class RadioStation {
     this.votes = 0,
     this.codec = '',
     this.bitrate = 0,
+    this.borderRadius = 0,
     this.customLogoBase64 = '',
     this.isCustom = false,
   });
@@ -40,6 +42,7 @@ class RadioStation {
     String? state,
     String? tags,
     int? votes,
+    int? borderRadius,
     String? codec,
     int? bitrate,
     String? customLogoBase64,
@@ -55,6 +58,7 @@ class RadioStation {
       state: state ?? this.state,
       tags: tags ?? this.tags,
       votes: votes ?? this.votes,
+      borderRadius: borderRadius ?? this.borderRadius,
       codec: codec ?? this.codec,
       bitrate: bitrate ?? this.bitrate,
       customLogoBase64: customLogoBase64 ?? this.customLogoBase64,
@@ -74,6 +78,7 @@ class RadioStation {
       state: json['state'] as String? ?? '',
       tags: json['tags'] as String? ?? '',
       votes: json['votes'] as int? ?? 0,
+      borderRadius: json['borderRadius'] as int? ?? 0,
       codec: json['codec'] as String? ?? '',
       bitrate: json['bitrate'] as int? ?? 0,
       customLogoBase64: json['customLogoBase64'] as String? ?? '',
@@ -92,6 +97,7 @@ class RadioStation {
       'state': state,
       'tags': tags,
       'votes': votes,
+      'borderRadius': borderRadius,
       'codec': codec,
       'bitrate': bitrate,
       if (customLogoBase64.isNotEmpty) 'customLogoBase64': customLogoBase64,

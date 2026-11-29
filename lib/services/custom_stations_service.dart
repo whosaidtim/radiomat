@@ -82,6 +82,15 @@ class CustomStationsService extends ChangeNotifier {
     return station.favicon;
   }
 
+  /// Gibt das effektive BorderRadius für einen Sender zurück (Override > Original).
+  int effectiveBorderRadius(RadioStation station) {
+    final override = _overrides[station.stationUuid];
+    if (override != null) {
+      return override.borderRadius;
+    }
+    return station.borderRadius;
+  }
+
   /// Setzt eine Sender-Überschreibung (Name und/ oder Logo).
   Future<void> setOverride(RadioStation station) async {
     _overrides[station.stationUuid] = station.copyWith(isCustom: true);

@@ -13,14 +13,16 @@ final Map<String, Uint8List?> _logoCache = {};
 /// Bei leerem favicon wird auf die Domain der Stream-URL oder der Homepage ausgewichen.
 /// Alle Logos werden konsistent quadratisch mit abgerundeten Ecken dargestellt
 /// (BoxFit.cover, damit runde Logos die Fläche ausfüllen und nicht drum herum stehen).
-/// Bilder unter [minLogoSize] px werden nicht akzeptiert, um unscharfe
-/// Hochskalierungen kleiner Favicons zu vermeiden.
+/// Optional: Individuelles BorderRadius (in px, 0 = eckig, maximal 50 = stark abgerundet).
+/// Wird per [effectiveBorderRadius] aus [CustomStationsService] ermittelt, falls
+/// keine eigene Überschreibung vorliegt.
 class Mib2StationLogo extends StatefulWidget {
   final String faviconUrl;
   final String homepageUrl;
   final String streamUrl;
   final String customLogoBase64;
   final double size;
+  final int borderRadius;
 
   const Mib2StationLogo({
     super.key,
@@ -29,6 +31,7 @@ class Mib2StationLogo extends StatefulWidget {
     this.streamUrl = '',
     this.customLogoBase64 = '',
     this.size = 48,
+    this.borderRadius = 0,
   });
 
   /// Mindestauflösung für geladene Logos (in px).
@@ -77,7 +80,8 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     if (oldWidget.faviconUrl != widget.faviconUrl ||
         oldWidget.homepageUrl != widget.homepageUrl ||
         oldWidget.streamUrl != widget.streamUrl ||
-        oldWidget.customLogoBase64 != widget.customLogoBase64) {
+        oldWidget.customLogoBase64 != widget.customLogoBase64 ||
+        oldWidget.borderRadius != widget.borderRadius) {
       _bytes = null;
       _failed = false;
       _loadIfNeeded();
@@ -183,9 +187,10 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   /// Baut die Logo-Anzeige konsistent quadratisch mit abgerundeten Ecken.
   /// BoxFit.cover sorgt dafür, dass runde Logos die Fläche ausfüllen
   /// und nicht drum herum stehen.
+  /// Der [borderRadius] wird in px angegeben und auf 0 bis 50 begrenzt.
   Widget _buildLogoImage(Widget child) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(widget.borderRadius.toDouble().clamp(0, 50)),
       child: Container(
         width: widget.size,
         height: widget.size,
@@ -197,7 +202,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
 
   Widget _fallbackIcon() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(widget.borderRadius.toDouble().clamp(0, 50)),
       child: Container(
         width: widget.size,
         height: widget.size,
@@ -213,7 +218,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
 
   Widget _loadingPlaceholder() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(widget.borderRadius.toDouble().clamp(0, 50)),
       child: Container(
         width: widget.size,
         height: widget.size,
