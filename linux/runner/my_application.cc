@@ -23,13 +23,14 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 800, 600);
+  // Startgröße: mind. 3/4 von 1440p (2560×1440 → 1920×1080)
+  gtk_window_set_default_size(window, 1920, 1080);
 
   // Mindestfenstergröße, damit das Layout (Header, 6 Favoriten-Kacheln,
   // untere Navigationsleiste) nicht überläuft.
   GdkGeometry size_hints;
-  size_hints.min_width = 800;
-  size_hints.min_height = 600;
+  size_hints.min_width = 1920;
+  size_hints.min_height = 1080;
   gtk_window_set_geometry_hints(window, nullptr, &size_hints,
                                 GDK_HINT_MIN_SIZE);
 
