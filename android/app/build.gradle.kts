@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "de.whosaidtim.radiomat"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
