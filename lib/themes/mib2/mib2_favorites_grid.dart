@@ -50,8 +50,11 @@ class Mib2FavoritesGrid extends StatelessWidget {
         final usableWidth = w - (horizontalPadding * 2) - (gap * 5);
         final maxTileByWidth = usableWidth / FavoritesPage.slotsPerPage;
         final labelSpace = (w * 0.028).clamp(26.0, 44.0);
+        // Jede Kachel benötigt vertikal: Logo (tileSize) + Abstand + Beschriftung (Text).
+        // fontSize ≈ tileSize*0.13, Abstand ≈ tileSize*0.06, zusammen ca. tileSize*1.22.
+        // Mit Faktor 1.25 stellen wir sicher, dass die Kachel in die verfügbare Höhe passt.
         final maxTileByHeight =
-            h.isFinite ? (h - labelSpace).clamp(42.0, 280.0) : maxTileByWidth;
+            h.isFinite ? ((h - labelSpace) / 1.25).clamp(42.0, 280.0) : maxTileByWidth;
 
         final tileSize =
             math.min(maxTileByWidth, maxTileByHeight).clamp(42.0, 280.0);
