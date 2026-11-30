@@ -50,7 +50,8 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 
 - **Vollbild-Skalierung** ohne künstliche Breitenbegrenzung – die Kacheln nutzen das
   gesamte Fenster und passen sich an Smartphone, Tablet und Desktop an.
-- **Sechs Favoriten-Kacheln pro Seite**, bis zu **18 Seiten**.
+- **Sechs Favoriten-Kacheln pro Seite**, bis zu **18 Seiten**. Im Querformat nebeneinander, im Hochformat in zwei Reihen mit je drei Kacheln.
+- **Android-Vollbildmodus**: Status- und Navigationsleiste werden ausgeblendet; Notch und Display-Aussparungen werden sauber einbezogen.
 - **Blättern** per Pfeiltasten oder horizontales **Wischen** zwischen den Seiten.
 - **Long-Press auf einen leeren Slot** speichert den laufenden Sender.
 - **Long-Press auf einen belegten Slot** öffnet einen Dialog zum Überschreiben oder Löschen.

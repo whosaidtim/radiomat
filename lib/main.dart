@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 
@@ -11,8 +13,23 @@ import 'services/radio_player_service.dart';
 import 'services/settings_service.dart';
 import 'themes/theme_registry.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Unter Android im Vollbild starten: Status- und Navigationsleiste
+  // ausblenden, damit das Cockpit die komplette Fläche nutzt.
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarColor: Color(0xFF111111),
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+    );
+  }
+
   MediaKit.ensureInitialized();
   runApp(const RadiomatApp());
 }

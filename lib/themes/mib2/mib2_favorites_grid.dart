@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../services/ambient_provider.dart';
 import "../../services/custom_stations_service.dart";
 import '../../services/favorites_service.dart';
@@ -8,8 +10,9 @@ import '../../models/favorite_slot.dart';
 import '../../models/favorites_page.dart';
 import '../mib2/mib2_station_logo.dart';
 
-/// Favoriten-Raster im MIB2-Stil: 6 Kacheln nebeneinander mit Senderlogo,
-/// dynamisch skaliert über die volle Fensterbreite für Desktop, Tablet und Mobile.
+/// Favoriten-Raster im MIB2-Stil: im Querformat sechs Kacheln nebeneinander,
+/// im Hochformat zwei Reihen mit je drei Kacheln untereinander. Skaliert
+/// dynamisch über die volle Fensterbreite und -höhe für Desktop, Tablet und Mobile.
 class Mib2FavoritesGrid extends StatelessWidget {
   final int pageIndex;
   final int? activeSlotIndex;
@@ -47,45 +50,61 @@ class Mib2FavoritesGrid extends StatelessWidget {
         final horizontalPadding = (w * 0.025).clamp(8.0, 48.0);
         final gap = (w * 0.015).clamp(5.0, 28.0);
 
-        final usableWidth = w - (horizontalPadding * 2) - (gap * 5);
-        final maxTileByWidth = usableWidth / FavoritesPage.slotsPerPage;
-        final labelSpace = (w * 0.028).clamp(26.0, 44.0);
-        // Jede Kachel benötigt vertikal: Logo (tileSize) + Abstand + Beschriftung (Text).
-        // fontSize ≈ tileSize*0.13, Abstand ≈ tileSize*0.06, zusammen ca. tileSize*1.22.
-        // Mit Faktor 1.25 stellen wir sicher, dass die Kachel in die verfügbare Höhe passt.
-        final maxTileByHeight =
-            h.isFinite ? ((h - labelSpace) / 1.25).clamp(42.0, 280.0) : maxTileByWidth;
+        // Querformat/Desktop: eine Reihe mit sechs Kacheln. Hochformat:
+        // zwei Reihen mit je drei Kacheln untereinander.
+        final bool portrait = h.isFinite && h > w;
+        final int columns = portrait ? 3 : FavoritesPage.slotsPerPage;
+        final int rows = (FavoritesPage.slotsPerPage / columns).ceil();
 
-        final tileSize =
-            math.min(maxTileByWidth, maxTileByHeight).clamp(42.0, 280.0);
+        final usableWidth = w - (horizontalPadding * 2) - (gap * (columns - 1));
+        final maxTileByWidth = usableWidth / columns;
+        // Jede Zeile benötigt vertikal: Logo (tileSize) + Abstand + Beschriftung.
+        // fontSize ≈ tileSize*0.13, Abstand ≈ tileSize*0.06, zusammen ca. 1.22.
+        final maxTileByHeight = h.isFinite
+            ? (h - gap * (rows - 1)) / (rows * 1.25)
+            : maxTileByWidth;
+
+        final tileSize = math
+            .min(maxTileByWidth, maxTileByHeight)
+            .clamp(42.0, 280.0);
         final fontSize = (tileSize * 0.13).clamp(10.0, 20.0);
 
         return Center(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(FavoritesPage.slotsPerPage, (i) {
-                final slot = page.slots[i];
-                final isActive = i == activeSlotIndex;
-                final isFlashing = i == flashSlotIndex;
-                return Padding(
-                  padding: EdgeInsets.only(
-                    right: i < FavoritesPage.slotsPerPage - 1 ? gap : 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var row = 0; row < rows; row++) ...[
+                  if (row > 0) SizedBox(height: gap),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(columns, (col) {
+                      final index = row * columns + col;
+                      if (index >= FavoritesPage.slotsPerPage) {
+                        return SizedBox(width: tileSize);
+                      }
+                      final slot = page.slots[index];
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          right: col < columns - 1 ? gap : 0,
+                        ),
+                        child: _FavoriteSlotTile(
+                          slot: slot,
+                          tileSize: tileSize,
+                          fontSize: fontSize,
+                          isActive: index == activeSlotIndex,
+                          isFlashing: index == flashSlotIndex,
+                          primaryColor: ambient.colors.primary,
+                          onTap: () => onSlotTap?.call(index),
+                          onLongPress: () => onSlotLongPress?.call(index),
+                          customStations: customStations,
+                        ),
+                      );
+                    }),
                   ),
-                  child: _FavoriteSlotTile(
-                    slot: slot,
-                    tileSize: tileSize,
-                    fontSize: fontSize,
-                    isActive: isActive,
-                    isFlashing: isFlashing,
-                    primaryColor: ambient.colors.primary,
-                    onTap: () => onSlotTap?.call(i),
-                    onLongPress: () => onSlotLongPress?.call(i),
-                    customStations: customStations,
-                  ),
-                );
-              }),
+                ],
+              ],
             ),
           ),
         );
@@ -119,8 +138,9 @@ class _FavoriteSlotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor =
-        (isFlashing || isActive) ? primaryColor : Colors.grey.shade800;
+    final borderColor = (isFlashing || isActive)
+        ? primaryColor
+        : Colors.grey.shade800;
 
     return GestureDetector(
       onTap: onTap,
@@ -158,12 +178,14 @@ class _FavoriteSlotTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                         child: Mib2StationLogo(
                           cacheKey: slot.station!.stationUuid,
-                          faviconUrl:
-                              customStations.effectiveFavicon(slot.station!),
+                          faviconUrl: customStations.effectiveFavicon(
+                            slot.station!,
+                          ),
                           homepageUrl: slot.station!.homepage,
                           streamUrl: slot.station!.urlResolved,
-                          customLogoBase64:
-                              customStations.effectiveLogo(slot.station!),
+                          customLogoBase64: customStations.effectiveLogo(
+                            slot.station!,
+                          ),
                           size: tileSize,
                         ),
                       )
@@ -188,8 +210,8 @@ class _FavoriteSlotTile extends StatelessWidget {
                 color: slot.isEmpty
                     ? Colors.grey.shade600
                     : isActive
-                        ? Colors.white
-                        : const Color(0xFFCCCCCC),
+                    ? Colors.white
+                    : const Color(0xFFCCCCCC),
                 fontSize: fontSize,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
               ),
