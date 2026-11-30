@@ -149,6 +149,239 @@ Future<Uint8List?> _resolveLogo({
   return null;
 }
 
+/// Ein einzelnes Suchergebnis für die Logo-Auswahl.
+class LogoSearchResult {
+  final Uint8List bytes;
+  final String source;
+  final int width;
+  final int height;
+
+  const LogoSearchResult({
+    required this.bytes,
+    required this.source,
+    required this.width,
+    required this.height,
+  });
+
+  int get dimension => math.max(width, height);
+}
+
+/// Sucht mehrere Logo-Kandidaten aus kostenlosen Online-Quellen:
+/// radio-browser-Favicon, Sender-Website (inkl. Manifest und Logo-Bildern),
+/// übliche Icon-/Logo-Pfade, ICY-Header und Wikimedia Commons.
+Future<List<LogoSearchResult>> searchStationLogos({
+  required String stationName,
+  String searchQuery = '',
+  String faviconUrl = '',
+  String homepageUrl = '',
+  String streamUrl = '',
+  void Function(LogoSearchResult result)? onResult,
+}) async {
+  final candidates = await _collectLogoSearchCandidates(
+    stationName: stationName,
+    searchQuery: searchQuery,
+    faviconUrl: faviconUrl,
+    homepageUrl: homepageUrl,
+    streamUrl: streamUrl,
+  );
+
+  final results = <LogoSearchResult>[];
+  final seenImages = <String>{};
+  final seenUrls = <String>{};
+
+  for (var i = 0; i < candidates.length; i += 8) {
+    final chunk = candidates.skip(i).take(8);
+    await Future.wait(chunk.map((candidate) async {
+      for (final url in _urlVariants(candidate.url)) {
+        if (!seenUrls.add(url)) continue;
+        final bytes = await _fetchImage(
+          url,
+          timeout: const Duration(seconds: 5),
+        );
+        if (bytes == null) continue;
+        final size = await _decodeImageSize(bytes);
+        if (size == null) continue;
+        if (size.width < 64 || size.height < 64) continue;
+        final fingerprint =
+            '${bytes.length}:${size.width}x${size.height}:${bytes[0]}:'
+            '${bytes[bytes.length ~/ 2]}:${bytes[bytes.length - 1]}';
+        if (!seenImages.add(fingerprint)) continue;
+        final result = LogoSearchResult(
+          bytes: bytes,
+          source: candidate.source,
+          width: size.width,
+          height: size.height,
+        );
+        results.add(result);
+        onResult?.call(result);
+        break;
+      }
+    }));
+  }
+
+  results.sort((a, b) => b.dimension.compareTo(a.dimension));
+  return results;
+}
+
+Future<List<({String url, String source})>> _collectLogoSearchCandidates({
+  required String stationName,
+  required String searchQuery,
+  required String faviconUrl,
+  required String homepageUrl,
+  required String streamUrl,
+}) async {
+  final candidates = <({String url, String source})>[];
+  final seen = <String>{};
+
+  void add(String url, String source) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+    if (seen.add(trimmed)) {
+      candidates.add((url: trimmed, source: source));
+    }
+  }
+
+  if (faviconUrl.trim().isNotEmpty) {
+    add(faviconUrl, 'radio-browser');
+  }
+
+  final stream = streamUrl.trim();
+  final wikiQuery = searchQuery.trim().isEmpty
+      ? stationName
+      : searchQuery.trim();
+  final wikiFuture = _wikimediaLogoUrls(wikiQuery);
+  final Future<_IcyCandidates?> icyFuture = stream.isEmpty
+      ? Future<_IcyCandidates?>.value(null)
+      : _icyCandidates(stream);
+
+  final home = homepageUrl.trim();
+  Uri? homeUri = Uri.tryParse(home);
+  if (homeUri != null && !homeUri.hasScheme) homeUri = null;
+  if (homeUri == null && stream.isNotEmpty) {
+    final streamUri = Uri.tryParse(stream);
+    if (streamUri != null && streamUri.host.isNotEmpty) {
+      homeUri = Uri.parse('${streamUri.scheme}://${streamUri.host}');
+    }
+  }
+  if (homeUri != null) {
+    final html = await _fetchText(homeUri);
+    if (html != null && html.isNotEmpty) {
+      final metadata = _parseWebsiteMetadata(html, homeUri);
+      for (final url in metadata.urls) {
+        add(url, 'Sender-Website');
+      }
+      if (metadata.manifestUrl != null) {
+        for (final url in await _manifestIcons(metadata.manifestUrl!)) {
+          add(url, 'Web-Manifest');
+        }
+      }
+      for (final tag
+          in RegExp(r'<img\b[^>]*>', caseSensitive: false).allMatches(html)) {
+        final attrs = _parseAttributes(tag.group(0)!);
+        final src = attrs['src']?.trim();
+        if (src == null || src.isEmpty) continue;
+        final alt = (attrs['alt'] ?? '').toLowerCase();
+        final lowerSrc = src.toLowerCase();
+        if (alt.contains('logo') ||
+            lowerSrc.contains('logo') ||
+            lowerSrc.contains('brand')) {
+          add(_resolveUrl(homeUri, src), 'Sender-Website');
+        }
+      }
+    }
+    for (final url in _commonIconUrls(homeUri)) {
+      add(url, 'Website-Icon');
+    }
+    for (final url in _logoGuessUrls(homeUri)) {
+      add(url, 'Website-Logo');
+    }
+  }
+
+  final icy = await icyFuture;
+  if (icy != null) {
+    for (final url in icy.urls) {
+      add(url, 'Stream-Header');
+    }
+    if (icy.homepage != null) {
+      final html = await _fetchText(icy.homepage!);
+      if (html != null && html.isNotEmpty) {
+        final metadata = _parseWebsiteMetadata(html, icy.homepage!);
+        for (final url in metadata.urls) {
+          add(url, 'ICY-Website');
+        }
+      }
+    }
+  }
+
+  for (final url in await wikiFuture) {
+    add(url, 'Wikimedia Commons');
+  }
+
+  return candidates;
+}
+
+List<String> _logoGuessUrls(Uri home) {
+  final origin = '${home.scheme}://${home.host}'
+      '${home.hasPort ? ':${home.port}' : ''}';
+  return [
+    '$origin/logo.png',
+    '$origin/images/logo.png',
+    '$origin/img/logo.png',
+    '$origin/assets/logo.png',
+    '$origin/static/logo.png',
+    '$origin/logos/logo.png',
+  ];
+}
+
+Future<List<String>> _wikimediaLogoUrls(String stationName) async {
+  final name = stationName.trim();
+  if (name.isEmpty) return const [];
+  try {
+    final uri = Uri.https('commons.wikimedia.org', '/w/api.php', {
+      'action': 'query',
+      'generator': 'search',
+      'gsrsearch': '$name logo',
+      'gsrnamespace': '6',
+      'gsrlimit': '8',
+      'prop': 'imageinfo',
+      'iiprop': 'url|size|mime',
+      'iiurlwidth': '800',
+      'format': 'json',
+    });
+    final raw = await _fetchText(
+      uri,
+      timeout: const Duration(seconds: 5),
+    );
+    if (raw == null || raw.isEmpty) return const [];
+    final decoded = json.decode(raw);
+    if (decoded is! Map<String, dynamic>) return const [];
+    final query = decoded['query'];
+    if (query is! Map<String, dynamic>) return const [];
+    final pages = query['pages'];
+    if (pages is! Map<String, dynamic>) return const [];
+
+    final urls = <String>[];
+    for (final page in pages.values) {
+      if (page is! Map<String, dynamic>) continue;
+      final imageInfo = page['imageinfo'];
+      if (imageInfo is! List<dynamic> || imageInfo.isEmpty) continue;
+      final info = imageInfo.first;
+      if (info is! Map<String, dynamic>) continue;
+      final mime = (info['mime'] as String? ?? '').toLowerCase();
+      if (!mime.startsWith('image/')) continue;
+      final url = (info['thumburl'] as String? ??
+              info['url'] as String? ??
+              '')
+          .trim();
+      if (url.isNotEmpty) urls.add(url);
+    }
+    return urls;
+  } catch (_) {
+    return const [];
+  }
+}
+
+
 Future<_LogoFetchResult> _fetchBestLogo({
   required String faviconUrl,
   required String homepageUrl,
@@ -372,7 +605,10 @@ List<String> _urlVariants(String raw) {
 }
 
 String _resolveUrl(Uri base, String reference) {
-  final ref = reference.trim();
+  final ref = reference
+      .trim()
+      .replaceAll('&amp;', '&')
+      .replaceAll('&#38;', '&');
   if (ref.startsWith('//')) return '${base.scheme}:$ref';
   final parsed = Uri.tryParse(ref);
   if (parsed != null && parsed.hasScheme) return ref;
@@ -393,14 +629,17 @@ Map<String, String> _parseAttributes(String tag) {
   return attrs;
 }
 
-Future<String?> _fetchText(Uri uri) async {
+Future<String?> _fetchText(
+  Uri uri, {
+  Duration timeout = const Duration(seconds: 8),
+}) async {
   try {
     final request = await _httpClient.getUrl(uri);
     _applyHeaders(request, 'text/html,application/xhtml+xml,'
         'application/manifest+json,application/json;q=0.9,*/*;q=0.5');
     request.followRedirects = true;
     request.maxRedirects = 5;
-    final response = await request.close().timeout(const Duration(seconds: 8));
+    final response = await request.close().timeout(timeout);
     if (response.statusCode < 200 || response.statusCode >= 300) return null;
 
     final buffer = <int>[];
@@ -419,7 +658,10 @@ Future<String?> _fetchText(Uri uri) async {
   }
 }
 
-Future<Uint8List?> _fetchImage(String url) async {
+Future<Uint8List?> _fetchImage(
+  String url, {
+  Duration timeout = const Duration(seconds: 7),
+}) async {
   try {
     final uri = Uri.tryParse(url);
     if (uri == null || !uri.hasScheme) return null;
@@ -428,7 +670,7 @@ Future<Uint8List?> _fetchImage(String url) async {
         'image/jpeg,image/svg+xml,image/*,*/*;q=0.8');
     request.followRedirects = true;
     request.maxRedirects = 5;
-    final response = await request.close().timeout(const Duration(seconds: 7));
+    final response = await request.close().timeout(timeout);
     if (response.statusCode < 200 || response.statusCode >= 300) return null;
 
     final contentType =
@@ -457,22 +699,26 @@ void _applyHeaders(HttpClientRequest request, String accept) {
   request.headers.set('Accept-Language', 'de,en;q=0.8');
 }
 
-Future<int> _imageDimension(Uint8List bytes) async {
+Future<({int width, int height})?> _decodeImageSize(Uint8List bytes) async {
   try {
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
     final image = frame.image;
-    if (image.width < logoMinDimension ||
-        image.height < logoMinDimension) {
-      image.dispose();
-      return 0;
-    }
-    final dimension = math.max(image.width, image.height);
+    final size = (width: image.width, height: image.height);
     image.dispose();
-    return dimension;
+    return size;
   } catch (_) {
+    return null;
+  }
+}
+
+Future<int> _imageDimension(Uint8List bytes) async {
+  final size = await _decodeImageSize(bytes);
+  if (size == null) return 0;
+  if (size.width < logoMinDimension || size.height < logoMinDimension) {
     return 0;
   }
+  return math.max(size.width, size.height);
 }
 
 class _IcyCandidates {

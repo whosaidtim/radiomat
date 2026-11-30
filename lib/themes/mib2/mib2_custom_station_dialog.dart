@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../models/radio_station.dart';
+import 'mib2_logo_search_dialog.dart';
 import 'mib2_station_logo.dart';
 
 /// Dialog zum Anlegen oder Bearbeiten eines eigenen Radiosenders
@@ -129,6 +130,26 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
     }
   }
 
+  Future<void> _searchOnlineLogo() async {
+    final stationName = _nameController.text.trim().isNotEmpty
+        ? _nameController.text.trim()
+        : (widget.existing?.name ?? 'Sender');
+    final bytes = await showLogoSearchDialog(
+      context,
+      stationName: stationName,
+      faviconUrl: widget.existing?.favicon ?? _logoUrlController.text.trim(),
+      homepageUrl: widget.existing?.homepage ?? '',
+      streamUrl: _urlController.text.trim(),
+      accentColor: widget.accentColor,
+    );
+    if (bytes != null && mounted) {
+      setState(() {
+        _customLogoBase64 = base64Encode(bytes);
+        _logoUrlController.clear();
+      });
+    }
+  }
+
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     final station = RadioStation(
@@ -246,12 +267,25 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
                               side: BorderSide(color: widget.accentColor),
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          OutlinedButton.icon(
+                            onPressed: _searchOnlineLogo,
+                            icon: const Icon(Icons.travel_explore_rounded,
+                                size: 18),
+                            label: const Text('Online suchen'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: widget.accentColor,
+                              side: BorderSide(
+                                color: widget.accentColor.withAlpha(150),
+                              ),
+                            ),
+                          ),
                           if (_customLogoBase64.isNotEmpty)
                             TextButton(
                               onPressed: () =>
                                   setState(() => _customLogoBase64 = ''),
                               child: const Text(
-                                'Lokales Bild entfernen',
+                                'Bild entfernen',
                                 style: TextStyle(
                                     color: Colors.redAccent, fontSize: 12),
                               ),

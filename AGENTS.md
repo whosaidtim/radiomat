@@ -59,6 +59,7 @@ radiomat/
             ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, Logo-Resolver mit Platten-Cache, Website-/Icy-Quellen, BoxFit.cover)
             ├── mib2_station_list_view.dart   # Einstiegsmenü (Eigene/Land/Kategorie), kontextbezogene Suche ("Suche"), Länderflaggen, alle Länder/Bundesländer, Lazy Loading
             ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 500x500 PNG Base64-Skalierung)
+            ├── mib2_logo_search_dialog.dart  # Online-Logosuche (Sender-Website, radio-browser, Wikimedia) mit Auswahlraster
             └── mib2_settings_view.dart       # Einstellungen (Ambientebeleuchtung, Custom-Presets, Player-Anzeige, Eigene Sender, Favoriten-Seitenanzahl, Export/Import)
 ```
 
@@ -186,6 +187,7 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 - **Progressives Laden**: Das erste brauchbare Logo wird sofort angezeigt; höher aufgelöste Kandidaten ersetzen es anschließend automatisch. Nach 4 Sekunden ohne Ergebnis erscheint zunächst das Fallback-Icon, während die Auflösung im Hintergrund weiterläuft.
 - **Platten-Cache**: Erfolgreiche Logos werden unter dem App-Support-Verzeichnis (`logo_cache/`) mit deterministischem Hash und 30 Tagen TTL gespeichert. Veraltete Bilder werden weiterhin angezeigt, falls das Netzwerk fehlschlägt. Ab 1.200 Dateien werden die ältesten Einträge automatisch entfernt. Fehlversuche werden nicht dauerhaft negativ gecacht, damit später verfügbare Logos erneut gefunden werden.
 - **Base64-Export-Cache** (`LogoCacheService`): Das final aufgelöste Logo wird zusätzlich als Base64 in `logo_cache/station_logos.json` gespeichert (pro `stationUuid`) und beim nächsten Start sofort verwendet. Diese Base64-Einträge landen als `stationLogos` im `.radiomat`-Backup und werden beim Import wiederhergestellt.
+- **Online-Logosuche** (`mib2_logo_search_dialog.dart` / `searchStationLogos`): Im Sender-Bearbeiten-Dialog öffnet „Online suchen“ ein Raster mit Logo-Kandidaten von Sender-Website, radio-browser, üblichen Logo-Pfaden, ICY-Header und Wikimedia Commons. Ein editierbares Suchfeld (vorbelegt mit dem Sendernamen) steuert die Wikimedia-Suche. Ein Klick übernimmt das gewählte Bild als `customLogoBase64` (Override/eigener Sender) und damit automatisch ins Backup.
 - **Größen-Check**: Bilder unter **160px** Breite/Höhe werden verworfen; der Resolver probiert dann die nächste Quelle, statt sofort auf das Fallback-Icon zu wechseln. Damit werden auch übliche 180px-`apple-touch-icons` akzeptiert.
 - **Konsistente Darstellung**: Alle Logos werden quadratisch mit abgerundeten Ecken (`BorderRadius.circular(8)`) dargestellt, unabhängig davon ob das Original rund oder eckig ist. `BoxFit.cover` sorgt dafür, dass runde Logos die Fläche komplett ausfüllen.
 
