@@ -19,6 +19,9 @@
 ```text
 radiomat/
 ├── AGENTS.md                           # Verbindliche Architektur- und Agenten-Dokumentation
+├── README.md                           # Projektvorstellung, Funktionsübersicht und Screenshot
+├── docs/
+│   └── screenshot.png                  # Screenshot der Player-Ansicht für die README
 ├── analysis_options.yaml               # Linter-Konfiguration (flutter_lints)
 ├── pubspec.yaml                        # Abhängigkeiten (provider, http, media_kit, shared_preferences, file_picker, country_flags, path_provider, etc.)
 ├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission)

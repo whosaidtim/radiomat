@@ -1,0 +1,250 @@
+<div align="center">
+
+# 📻 Radiomat
+
+**Webradio im Fahrzeug-Cockpit-Stil – für Android, Linux und Windows.**
+
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Plattformen](https://img.shields.io/badge/Plattformen-Android%20%7C%20Linux%20%7C%20Windows-2ea44f)](#-was-ist-radiomat)
+[![Backup](https://img.shields.io/badge/Backup-.radiomat-00b0f0)](#-backup--umzug)
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Radiomat – Player-Ansicht im MIB2-Stil" width="100%">
+</p>
+
+<p align="center">
+  <sub>Player-Ansicht im Stil des VW Discover Media (MIB2) – sechs Favoriten-Kacheln pro Seite,
+  Ambientebeleuchtung und animierte Navigationsleiste.</sub>
+</p>
+
+---
+
+## 🚗 Was ist Radiomat?
+
+Radiomat bringt Webradio in ein klassisches Fahrzeug-Infotainment-Cockpit. Statt einer
+gewöhnlichen Senderliste gibt es große, touchfreundliche Favoriten-Kacheln, eine dezente
+Ambientebeleuchtung und eine aufklappende Navigationsleiste – angelehnt an das VW Discover
+Media (MIB2/MIB2.5).
+
+Die App verbindet sich mit der freien [radio-browser.info](https://www.radio-browser.info/)-API,
+durchsucht tausende Sender nach Land, Region oder Genre und spielt die Streams direkt über
+`media_kit` ab. Favoriten, eigene Sender, Farben, Logos und Einstellungen werden lokal
+gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Gerät übertragen.
+
+| | |
+| :-- | :-- |
+| **Plattformen** | Android · Linux · Windows (kein Web-Support) |
+| **Audio-Engine** | `media_kit` mit `media_kit_libs_audio` |
+| **Senderdaten** | radio-browser.info inkl. Ländern, Bundesländern und Kategorien |
+| **Speicherung** | lokal via `SharedPreferences` und Dateien – kein Account nötig |
+| **Backup** | `.radiomat` (JSON, Schema v4) inklusive Farben, Favoriten, Sendern und Logos |
+| **Design** | MIB2-Cockpit-Theme mit frei wählbarer Ambientebeleuchtung |
+
+---
+
+## ✨ Funktionen
+
+### 🎛️ Fahrzeug-Cockpit & Player
+
+- **Vollbild-Skalierung** ohne künstliche Breitenbegrenzung – die Kacheln nutzen das
+  gesamte Fenster und passen sich an Smartphone, Tablet und Desktop an.
+- **Sechs Favoriten-Kacheln pro Seite**, bis zu **18 Seiten**.
+- **Blättern** per Pfeiltasten oder horizontales **Wischen** zwischen den Seiten.
+- **Long-Press auf einen leeren Slot** speichert den laufenden Sender.
+- **Long-Press auf einen belegten Slot** öffnet einen Dialog zum Überschreiben oder Löschen.
+- **Erneutes Tippen auf die aktive Kachel** stoppt den Sender und wählt die Kachel ab.
+- **Frei konfigurierbare Kopfzeile** mit drei Zeilen: Hauptzeile, Unterzeile 1 und
+  Unterzeile 2 – belegbar mit *Sendername*, *Titel*, *Interpret*, *Land* oder *Aus*.
+- **ICY-Metadaten**: Interpret und Titel werden live aus dem Stream gelesen und an den
+  Separatoren `-`, `–`, `|` und `/` getrennt.
+- **Animierte Navigationsleiste**: „Webradio“ mit „Band“-Eintrag, „Senderliste“ und „Setup“.
+  Sie klappt bei Mausbewegung oder Touch auf und nach drei Sekunden Inaktivität wieder ein.
+- **Pagination-Punkte** zeigen die aktuelle Favoriten-Seite.
+
+### 📻 Senderliste & Suche
+
+- Drei große Einstiege: **Eigene Sender**, **Sender nach Land sortiert** und
+  **Sender nach Kategorie sortiert**.
+- **Kontextbezogene Suche**: global in der Übersicht, innerhalb einer Kategorie, eines
+  Landes, eines Bundeslandes oder der eigenen Sender ausschließlich dort.
+- **Alle Länder** der radio-browser-API inklusive **16 deutscher Bundesländer**.
+- **Länderflaggen** über `country_flags`; Bundesländer bleiben textbasiert.
+- **Sortierung je Liste**: Alphabet A–Z/Z–A, Senderanzahl auf-/absteigend,
+  „Deutschland zuerst“ bei Ländern und „Eigene/Modifizierte zuerst“ bei eigenen Sendern.
+- **Lazy Loading** für flüssiges Scrollen auch bei großen Listen.
+- **Sofort-Wiedergabe**: ein Tipp auf einen Sender startet den Stream direkt, ohne ihn
+  vorher als Favorit speichern zu müssen.
+
+### 🖼️ Senderlogos
+
+Radiomat sucht Logos aus mehreren kostenlosen Quellen und zeigt sie progressiv an:
+
+1. lokaler Platten- und Base64-Cache
+2. `favicon` von radio-browser.info
+3. Sender-Website: `og:image`, `twitter:image`, `apple-touch-icon`, Icon-Links und
+   Web-App-Manifest-Icons
+4. übliche Logo-Pfade (`/logo.png`, `/assets/logo.png`, …)
+5. `icy-logo` und `icy-url` aus dem Stream-Header
+6. Wikimedia Commons
+
+- Das **erste brauchbare Logo erscheint sofort**; höher aufgelöste Kandidaten ersetzen es
+  anschließend automatisch.
+- Bilder unter **160 px** werden verworfen, damit nichts unscharf hochskaliert wird.
+- Alle Logos werden quadratisch mit `BoxFit.cover` dargestellt – runde Logos füllen die
+  Fläche vollständig aus.
+- Erfolgreiche Logos landen für **30 Tage** im Platten-Cache (maximal 1.200 Dateien) und
+  zusätzlich als Base64 in `station_logos.json`. Damit sind sie sofort nach dem Start da
+  und wandern ins Backup.
+- **Online-Logosuche**: Im Bearbeiten-Dialog eines Senders öffnet „Online suchen“ ein Raster
+  mit Kandidaten inklusive Quelle und Auflösung. Ein editierbares Suchfeld (vorbelegt mit dem
+  Sendernamen) steuert die Wikimedia-Suche. Ein Klick übernimmt das gewählte Logo.
+
+### 🎨 Ambientebeleuchtung
+
+- Zwei frei wählbare Farben: **Farbe 1** für Hauptelemente, Trennlinien und Fokusrahmen,
+  **Farbe 2** für Akzente, Badges und Highlights.
+- Fertige Presets: **VW Blau**, **GTI Rot**, **R Cyan**, **Cupra Kupfer**, **Warmweiß**
+  und **Emerald-Grün**.
+- **Eigene Presets** aus der aktuellen Farbkombination speichern, auswählen und löschen.
+- **Color-Picker mit Hex-Eingabe** – Änderungen wirken sofort in der gesamten Oberfläche.
+
+### ⚙️ Setup
+
+Das Setup ist als zweispaltige Kachel-Übersicht im Fahrzeug-Stil aufgebaut. Jede Unterseite
+zeigt oben eine anklickbare Pfad-Navigation („Einstellungen › Farben“) und führt über den
+Zurück-Pfeil zur Übersicht bzw. zum Player.
+
+- **Farben** – Ambientebeleuchtung, Presets und Color-Picker
+- **Anzeigereihenfolge** – die drei Zeilen der Player-Anzeige
+- **Eigene Sender** – anlegen, bearbeiten, löschen
+- **Favoriten-Seiten** – Seiten hinzufügen/entfernen und alle Favoriten löschen
+- **Backup** – Export und Import der kompletten Konfiguration
+
+### ➕ Eigene Sender & Überschreibungen
+
+- Eigene Sender bestehen aus **Name und Stream-URL** (MP3, AAC oder HLS).
+- Lokale Logos werden plattformübergreifend auf maximal **500 × 500 px** als PNG skaliert
+  und als Base64 im Sender gespeichert.
+- **Datenbank-Sender überschreiben**: Name und Logo eines Senders aus radio-browser.info
+  lassen sich anpassen. Die Überschreibung hat Vorrang vor den API-Daten und erscheint
+  zusätzlich unter „Eigene Sender“ mit dem Badge **„Modifizierter Sender“**.
+- „Überschreibung entfernen“ stellt den Original-Sender wieder her.
+
+### 💾 Backup & Umzug
+
+Der Export erzeugt eine `.radiomat`-Datei (JSON, UTF-8) mit:
+
+- Ambientefarben und eigenen Presets
+- allen Favoriten-Seiten und Slots
+- eigenen Sendern und Sender-Überschreibungen
+- automatisch aufgelösten Senderlogos (Base64)
+- Player-Anzeige und weiteren Einstellungen
+
+Der Import stellt diesen Stand auf einem anderen Gerät oder nach einer Neuinstallation
+wieder her. Das Format ist abwärtskompatibel zu den früheren Schema-Versionen.
+
+---
+
+## 🕹️ Bedienung auf einen Blick
+
+| Aktion | Bedienung |
+| :-- | :-- |
+| Sender abspielen | Sender in der Liste oder Favoriten-Kachel antippen |
+| Sender stoppen | Aktive Kachel erneut antippen |
+| Favorit speichern | Long-Press auf einen leeren Slot |
+| Favorit überschreiben/löschen | Long-Press auf einen belegten Slot |
+| Favoriten-Seite wechseln | Pfeiltasten oder horizontal wischen |
+| Navigationsleiste aufklappen | Mausbewegung oder Touch-Eingabe |
+| Einstellungen öffnen | „Setup“ in der unteren Leiste |
+| Sender bearbeiten | Stift-Symbol in der Senderliste |
+| Logo ersetzen | „Online suchen“ oder lokales Bild im Bearbeiten-Dialog |
+
+---
+
+## 🧱 Technik & Architektur
+
+Radiomat trennt Datenmodelle, Services, Audio-Engine, Ambientebeleuchtung und Themes
+konsequent voneinander. Neue Cockpit-Themes können unter `lib/themes/<id>/` ergänzt und
+zentral in der `ThemeRegistry` registriert werden.
+
+```text
+lib/
+├── models/        # Sender, Favoriten-Seiten, Farben, Export-Format
+├── screens/       # Hauptnavigation (Player, Senderliste, Setup)
+├── services/      # API, Audio, Favoriten, Logos, Einstellungen, Backup
+└── themes/
+    └── mib2/      # Referenz-Theme: VW Discover Media (MIB2/MIB2.5)
+```
+
+**Verwendete Pakete**
+
+`provider` · `http` · `media_kit` + `media_kit_libs_audio` · `shared_preferences` ·
+`file_picker` · `flutter_colorpicker` · `country_flags` · `path_provider`
+
+---
+
+## 🚀 Installation & Start
+
+**Voraussetzungen**
+
+- Flutter 3.x mit Dart **3.14** oder neuer
+- Für Linux: die üblichen Flutter-Desktop-Abhängigkeiten (`clang`, `cmake`, `ninja-build`,
+  `pkg-config`, GTK 3)
+- Für Windows: Visual Studio mit „Desktop development with C++“
+- Für Android: Android SDK und ein eingerichtetes Gerät/Emulator
+
+```bash
+git clone https://github.com/whosaidtim/radiomat.git
+cd radiomat
+flutter pub get
+
+# Linux
+flutter run -d linux
+
+# Windows
+flutter run -d windows
+
+# Android (Gerät oder Emulator)
+flutter run -d <device-id>
+```
+
+### Release-Builds
+
+```bash
+flutter build linux --release
+flutter build windows --release
+flutter build apk --release
+```
+
+---
+
+## 🧪 Entwicklung
+
+```bash
+flutter analyze
+flutter test
+```
+
+Der Layout-Test `test/mib2_settings_layout_test.dart` prüft die Setup-Oberfläche bei
+320 px, 360 px und 1440 px auf Überläufe.
+
+Verbindliche Architektur- und Stilhinweise für die Weiterentwicklung stehen in
+[`AGENTS.md`](AGENTS.md): unter anderem deutsche Commit-Nachrichten, plattformübergreifende
+Kompatibilität und keine hartcodierten Akzentfarben in Themes.
+
+---
+
+## 📝 Hinweise
+
+- **Web-Support gibt es nicht** – Radiomat ist für Android, Linux und Windows gedacht.
+- Für Sendersuche, Logos und Wiedergabe wird eine Internetverbindung benötigt.
+- radio-browser.info ist eine communitybetriebene API; einzelne Sender oder Logos können
+  vorübergehend nicht erreichbar sein.
+- Alle persönlichen Daten bleiben lokal auf dem Gerät. Es gibt keine Konten, keine
+  Telemetrie und keinen Cloud-Zwang.
+
+<div align="center">
+  <sub>Viel Spaß beim Hören – und gute Fahrt. 🚗📻</sub>
+</div>
