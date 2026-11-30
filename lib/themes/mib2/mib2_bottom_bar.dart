@@ -18,8 +18,13 @@ class Mib2BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
     final player = context.watch<RadioPlayerService>();
-    final size = MediaQuery.sizeOf(context);
-    final barHeight = (size.height * 0.105).clamp(58.0, 92.0);
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    // Die untere Navigationsleiste darf nicht in die System-Navigationsleiste
+    // (padding.bottom) oder die Tastatur (viewInsets.bottom) hineinragen.
+    final bottomInsets = media.padding.bottom + media.viewInsets.bottom;
+    final barHeight =
+        ((size.height - bottomInsets) * 0.105).clamp(58.0, 92.0);
     final horizontalPadding = (size.width * 0.025).clamp(12.0, 44.0);
     final iconSize = (barHeight * 0.37).clamp(22.0, 34.0);
     final labelSize = (barHeight * 0.17).clamp(10.0, 14.0);

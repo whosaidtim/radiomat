@@ -522,11 +522,19 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     final player = context.watch<RadioPlayerService>();
     final customStations = context.watch<CustomStationsService>();
 
+    final media = MediaQuery.of(context);
+    final keyboardBottom = media.viewInsets.bottom;
+    // Bei geöffneter Tastatur (z. B. Suche im Querformat) weniger vertikalen
+    // Fix-Raum verbrauchen, damit Kopfzeile und Suchleiste nicht überlaufen.
+    final bool tight = keyboardBottom > 0;
+    final double headerTopPad = tight ? 6.0 : 12.0;
+    final double headerBottomPad = tight ? 4.0 : 8.0;
+
     return Column(
       children: [
         // Kopfzeile
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          padding: EdgeInsets.fromLTRB(16, headerTopPad, 8, headerBottomPad),
           child: Row(
             children: [
               const Expanded(
@@ -601,7 +609,8 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
         // Breadcrumb-Statuszeile
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding:
+              EdgeInsets.symmetric(horizontal: 16, vertical: tight ? 4.0 : 8.0),
           color: const Color(0xFF232323),
           child: Row(
             children: [
@@ -636,7 +645,12 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
 
         // Kontextbezogene Suchleiste mit schlichtem Label "Suche"
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            tight ? 4.0 : 8.0,
+            12,
+            tight ? 4.0 : 8.0,
+          ),
           child: TextField(
             controller: _searchController,
             onChanged: _onSearchChanged,

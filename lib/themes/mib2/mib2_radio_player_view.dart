@@ -281,9 +281,12 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     final customStations = context.watch<CustomStationsService>();
     final pageCount = favorites.pages.length;
 
-    final size = MediaQuery.sizeOf(context);
+    final media = MediaQuery.of(context);
+    final size = media.size;
     final w = size.width;
-    final h = size.height;
+    // Verfügbare Höhe ohne System-Einsätze (Status-/Navigationsleiste) und
+    // ohne Tastatur-Einsätze, damit nichts am unteren Rand überläuft.
+    final h = size.height - media.padding.vertical - media.viewInsets.vertical;
 
     final headerHPad = (w * 0.025).clamp(10.0, 48.0);
     final headerTopPad = (h * 0.022).clamp(10.0, 32.0);
