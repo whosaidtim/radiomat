@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
 import '../../models/radio_station.dart';
 import 'mib2_logo_search_dialog.dart';
 import 'mib2_station_logo.dart';
@@ -17,10 +19,8 @@ Future<RadioStation?> showCustomStationDialog(
 }) {
   return showDialog<RadioStation>(
     context: context,
-    builder: (ctx) => _CustomStationDialog(
-      accentColor: accentColor,
-      existing: existing,
-    ),
+    builder: (ctx) =>
+        _CustomStationDialog(accentColor: accentColor, existing: existing),
   );
 }
 
@@ -28,10 +28,7 @@ class _CustomStationDialog extends StatefulWidget {
   final Color accentColor;
   final RadioStation? existing;
 
-  const _CustomStationDialog({
-    required this.accentColor,
-    this.existing,
-  });
+  const _CustomStationDialog({required this.accentColor, this.existing});
 
   @override
   State<_CustomStationDialog> createState() => _CustomStationDialogState();
@@ -49,10 +46,12 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.existing?.name ?? '');
-    _urlController =
-        TextEditingController(text: widget.existing?.urlResolved ?? '');
-    _logoUrlController =
-        TextEditingController(text: widget.existing?.favicon ?? '');
+    _urlController = TextEditingController(
+      text: widget.existing?.urlResolved ?? '',
+    );
+    _logoUrlController = TextEditingController(
+      text: widget.existing?.favicon ?? '',
+    );
     _customLogoBase64 = widget.existing?.customLogoBase64 ?? '';
   }
 
@@ -117,8 +116,7 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
       );
       final picture = recorder.endRecording();
       final resized = await picture.toImage(targetW, targetH);
-      final byteData =
-          await resized.toByteData(format: ui.ImageByteFormat.png);
+      final byteData = await resized.toByteData(format: ui.ImageByteFormat.png);
       srcImage.dispose();
       resized.dispose();
 
@@ -131,13 +129,18 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
   }
 
   Future<void> _searchOnlineLogo() async {
-    final stationName = _nameController.text.trim().isNotEmpty
-        ? _nameController.text.trim()
+    final typedName = _nameController.text.trim();
+    final stationName = typedName.isNotEmpty
+        ? typedName
         : (widget.existing?.name ?? 'Sender');
+    final typedLogoUrl = _logoUrlController.text.trim();
+    final faviconUrl = typedLogoUrl.isNotEmpty
+        ? typedLogoUrl
+        : (widget.existing?.favicon ?? '');
     final bytes = await showLogoSearchDialog(
       context,
       stationName: stationName,
-      faviconUrl: widget.existing?.favicon ?? _logoUrlController.text.trim(),
+      faviconUrl: faviconUrl,
       homepageUrl: widget.existing?.homepage ?? '',
       streamUrl: _urlController.text.trim(),
       accentColor: widget.accentColor,
@@ -152,14 +155,29 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
 
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final base = widget.existing;
+    final typedLogoUrl = _logoUrlController.text.trim();
+    // Beim Bearbeiten dürfen vorhandene Metadaten (Homepage, Tags, Land,
+    // Codec usw.) nicht verloren gehen, sonst fehlen sie beim nächsten
+    // Öffnen des Dialogs und die Logo-Suche kann die Website nicht nutzen.
     final station = RadioStation(
-      stationUuid: widget.existing?.stationUuid ??
+      stationUuid:
+          base?.stationUuid ??
           'custom_${DateTime.now().microsecondsSinceEpoch}',
       name: _nameController.text.trim(),
       urlResolved: _urlController.text.trim(),
-      favicon: _customLogoBase64.isEmpty ? _logoUrlController.text.trim() : '',
+      favicon: _customLogoBase64.isEmpty
+          ? (typedLogoUrl.isNotEmpty ? typedLogoUrl : (base?.favicon ?? ''))
+          : '',
+      homepage: base?.homepage ?? '',
+      country: base?.country ?? 'Eigener Sender',
+      state: base?.state ?? '',
+      tags: base?.tags ?? '',
+      votes: base?.votes ?? 0,
+      codec: base?.codec ?? '',
+      bitrate: base?.bitrate ?? 0,
+      borderRadius: base?.borderRadius ?? 0,
       customLogoBase64: _customLogoBase64,
-      country: widget.existing?.country ?? 'Eigener Sender',
       isCustom: true,
     );
     Navigator.pop(context, station);
@@ -258,7 +276,8 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2),
+                                      strokeWidth: 2,
+                                    ),
                                   )
                                 : const Icon(Icons.image_rounded, size: 18),
                             label: const Text('Lokales Bild wählen'),
@@ -270,8 +289,10 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
                           const SizedBox(height: 6),
                           OutlinedButton.icon(
                             onPressed: _searchOnlineLogo,
-                            icon: const Icon(Icons.travel_explore_rounded,
-                                size: 18),
+                            icon: const Icon(
+                              Icons.travel_explore_rounded,
+                              size: 18,
+                            ),
                             label: const Text('Online suchen'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: widget.accentColor,
@@ -287,7 +308,9 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
                               child: const Text(
                                 'Bild entfernen',
                                 style: TextStyle(
-                                    color: Colors.redAccent, fontSize: 12),
+                                  color: Colors.redAccent,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                         ],

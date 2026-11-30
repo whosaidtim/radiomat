@@ -205,6 +205,7 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
   - Änderungen werden als Override gespeichert und im Backup (.radiomat-Datei) erhalten
 - **Modifizierte Sender in „Eigene Sender“**: Überschriebene Datenbank-Sender erscheinen zusätzlich zur Original-Kategorie in der Sammlung „Eigene Sender“ (Senderliste und Setup) und sind dort mit dem Badge **„Modifizierter Sender“** (`Icons.tune_rounded`, Farbe 2) gekennzeichnet. Bearbeiten aktualisiert den Override; Löschen (`Überschreibung entfernen`) stellt den Original-Sender wieder her.
 - **Effective Values**: Immer der aktuell hinterlegte Override wird angezeigt (`effectiveName`, `effectiveLogo`, `effectiveFavicon`).
+- **Erneutes Bearbeiten**: Beim Öffnen des Dialogs wird die gespeicherte Überschreibung mit den Original-Metadaten zusammengeführt (`mergeOverride`), damit Homepage, Land, Tags, Codec usw. erhalten bleiben. Custom-Name und Logo werden dadurch beim nächsten Bearbeiten korrekt vorbelegt und dienen auch als Suchbegriff der Online-Logosuche.
 
 ### 7.3 Kostenlose Quellen für Senderlogos
 Es gibt **keine globale, kostenlose und vollständige Radio-Logo-Datenbank**. Radiomat kombiniert deshalb mehrere kostenlose Quellen:

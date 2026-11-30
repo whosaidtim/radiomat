@@ -1,8 +1,11 @@
 import "../../services/custom_stations_service.dart";
 import "mib2_custom_station_dialog.dart";
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/favorites_service.dart';
@@ -129,7 +132,8 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text(
-                'Starte zuerst einen Sender aus der Liste, um ihn per Long-Press zu speichern.'),
+              'Starte zuerst einen Sender aus der Liste, um ihn per Long-Press zu speichern.',
+            ),
             backgroundColor: Colors.grey.shade800,
             duration: const Duration(seconds: 2),
           ),
@@ -170,7 +174,10 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
   /// Dialog beim Long-Press auf einen bereits belegten Favoriten-Slot.
   /// Bietet „Überschreiben“ (aktuellen Sender speichern) oder „Löschen“.
   Future<void> _showSlotLongPressDialog(
-      int pageIdx, int slotIndex, RadioStation station) async {
+    int pageIdx,
+    int slotIndex,
+    RadioStation station,
+  ) async {
     final ambient = context.read<AmbientProvider>();
     final customStations = context.read<CustomStationsService>();
     final favorites = context.read<FavoritesService>();
@@ -179,7 +186,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF222222),
         title: Text(
-          '„${station.name}“',
+          '„${customStations.effectiveName(station)}“',
           style: const TextStyle(color: Colors.white),
         ),
         content: const Text(
@@ -196,9 +203,10 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
             child: Text(
               'Bearbeiten',
               style: TextStyle(
-                  color: ambient.colors.primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14),
+                color: ambient.colors.primary,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
             ),
           ),
           TextButton(
@@ -206,9 +214,10 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
             child: Text(
               'Löschen',
               style: TextStyle(
-                  color: Colors.redAccent,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14),
+                color: Colors.redAccent,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
             ),
           ),
           TextButton(
@@ -216,9 +225,10 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
             child: Text(
               'Überschreiben',
               style: TextStyle(
-                  color: ambient.colors.primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14),
+                color: ambient.colors.primary,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
             ),
           ),
         ],
@@ -226,14 +236,22 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     );
 
     if (action == 'edit') {
-      // Öffne den Custom-Station-Dialog zum Bearbeiten
+      // Beim erneuten Bearbeiten immer den aktuellen Stand verwenden:
+      // Eigene Sender werden direkt aktualisiert, API-Sender als Override
+      // gespeichert – jeweils mit allen zuvor gesetzten Custom-Werten.
+      final ownStation = customStations.getCustomStation(station.stationUuid);
+      final base = ownStation ?? customStations.mergeOverride(station);
       final result = await showCustomStationDialog(
         context,
         accentColor: ambient.colors.primary,
-        existing: station,
+        existing: base,
       );
       if (result != null) {
-        await customStations.setOverride(result);
+        if (ownStation != null) {
+          await customStations.updateStation(result);
+        } else {
+          await customStations.setOverride(result);
+        }
       }
     } else if (action == 'delete') {
       await favorites.removeFavorite(pageIdx, slotIndex);
@@ -266,9 +284,10 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
       case PlayerDisplayField.artist:
         return player.artist ?? '';
       case PlayerDisplayField.country:
-        return [station.country, station.state]
-            .where((s) => s.isNotEmpty)
-            .join(' · ');
+        return [
+          station.country,
+          station.state,
+        ].where((s) => s.isNotEmpty).join(' · ');
       case PlayerDisplayField.none:
         return '';
     }
@@ -331,7 +350,8 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     } else {
       mainText = 'Kein Sender gewählt';
       sub1Text = 'Wähle einen Favoriten oder öffne die Senderliste';
-      sub2Text = 'Tipp: Laufenden Sender per Long-Press auf einer Kachel speichern';
+      sub2Text =
+          'Tipp: Laufenden Sender per Long-Press auf einer Kachel speichern';
     }
 
     return Column(
@@ -344,10 +364,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
               Row(
                 children: [
                   IconButton(
-                    icon: Icon(
-                      Icons.chevron_left_rounded,
-                      size: arrowSize,
-                    ),
+                    icon: Icon(Icons.chevron_left_rounded, size: arrowSize),
                     color: Colors.white70,
                     tooltip: 'Vorheriger Sender',
                     onPressed: () => _stepFavorite(-1),
@@ -366,10 +383,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(
-                      Icons.chevron_right_rounded,
-                      size: arrowSize,
-                    ),
+                    icon: Icon(Icons.chevron_right_rounded, size: arrowSize),
                     color: Colors.white70,
                     tooltip: 'Nächster Sender',
                     onPressed: () => _stepFavorite(1),
@@ -443,53 +457,57 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                   _currentPage = index;
                 });
               },
-            itemBuilder: (context, pageIdx) {
-              final activeSlot = _findActiveSlotOnPage(
-                favorites,
-                pageIdx,
-                currentStation,
-              );
-              final customStations = context.read<CustomStationsService>();
-              return Center(
-                child: Mib2FavoritesGrid(
-                  pageIndex: pageIdx,
-                  activeSlotIndex: activeSlot,
-                  flashSlotIndex: _flashPage == pageIdx ? _flashSlot : null,
-                  onSlotTap: (slotIndex) {
-                    final slot = favorites.pages[pageIdx].slots[slotIndex];
-                    if (slot.isNotEmpty) {
-                      final station = slot.station!;
-                      final isCurrent = player.currentStation?.stationUuid ==
-                          station.stationUuid;
-                      // Erneutes Tippen auf die aktive Kachel stoppt die
-                      // Wiedergabe; nach dem Stop startet ein weiterer Tipp
-                      // den Sender wieder.
-                      if (isCurrent &&
-                          (player.isPlaying || player.isBuffering)) {
-                        player.stop();
+              itemBuilder: (context, pageIdx) {
+                final activeSlot = _findActiveSlotOnPage(
+                  favorites,
+                  pageIdx,
+                  currentStation,
+                );
+                final customStations = context.read<CustomStationsService>();
+                return Center(
+                  child: Mib2FavoritesGrid(
+                    pageIndex: pageIdx,
+                    activeSlotIndex: activeSlot,
+                    flashSlotIndex: _flashPage == pageIdx ? _flashSlot : null,
+                    onSlotTap: (slotIndex) {
+                      final slot = favorites.pages[pageIdx].slots[slotIndex];
+                      if (slot.isNotEmpty) {
+                        final station = slot.station!;
+                        final isCurrent =
+                            player.currentStation?.stationUuid ==
+                            station.stationUuid;
+                        // Erneutes Tippen auf die aktive Kachel stoppt die
+                        // Wiedergabe; nach dem Stop startet ein weiterer Tipp
+                        // den Sender wieder.
+                        if (isCurrent &&
+                            (player.isPlaying || player.isBuffering)) {
+                          player.stop();
+                        } else {
+                          player.playStation(station);
+                        }
                       } else {
-                        player.playStation(station);
+                        widget.onOpenStationList?.call();
                       }
-                    } else {
-                      widget.onOpenStationList?.call();
-                    }
-                  },
-                  onSlotLongPress: (slotIndex) async {
-                    final slot = favorites.pages[pageIdx].slots[slotIndex];
-                    if (slot.isEmpty) {
-                      await _saveCurrentToSlot(pageIdx, slotIndex);
-                    } else {
-                      await _showSlotLongPressDialog(
-                          pageIdx, slotIndex, slot.station!);
-                    }
-                  },
-                  customStations: customStations,
-                ),
-              );
-            },
+                    },
+                    onSlotLongPress: (slotIndex) async {
+                      final slot = favorites.pages[pageIdx].slots[slotIndex];
+                      if (slot.isEmpty) {
+                        await _saveCurrentToSlot(pageIdx, slotIndex);
+                      } else {
+                        await _showSlotLongPressDialog(
+                          pageIdx,
+                          slotIndex,
+                          slot.station!,
+                        );
+                      }
+                    },
+                    customStations: customStations,
+                  ),
+                );
+              },
+            ),
           ),
         ),
-      ),
 
         // Pagination-Dots
         Padding(

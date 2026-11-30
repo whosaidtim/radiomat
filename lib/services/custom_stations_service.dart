@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/radio_station.dart';
 
 /// Verwaltet benutzerdefinierte Radiosender inklusive lokalem Persistieren.
@@ -34,8 +36,9 @@ class CustomStationsService extends ChangeNotifier {
   }
 
   Future<void> updateStation(RadioStation station) async {
-    final idx =
-        _stations.indexWhere((s) => s.stationUuid == station.stationUuid);
+    final idx = _stations.indexWhere(
+      (s) => s.stationUuid == station.stationUuid,
+    );
     if (idx >= 0) {
       _stations[idx] = station.copyWith(isCustom: true);
       await _save();
@@ -57,6 +60,53 @@ class CustomStationsService extends ChangeNotifier {
 
   /// Gibt die überschriebene Version eines Senders zurück, falls vorhanden.
   RadioStation? getOverride(String stationUuid) => _overrides[stationUuid];
+
+  /// Liefert einen eigenen Sender anhand seiner UUID, falls vorhanden.
+  RadioStation? getCustomStation(String stationUuid) {
+    for (final station in _stations) {
+      if (station.stationUuid == stationUuid) {
+        return station;
+      }
+    }
+    return null;
+  }
+
+  /// Kombiniert die Originaldaten eines Senders mit einer gespeicherten
+  /// Überschreibung. So bleiben Homepage, Land, Tags und weitere Metadaten
+  /// erhalten – auch bei älteren Overrides, die diese Felder noch nicht
+  /// gespeichert haben. Name und Logo der Überschreibung haben Vorrang.
+  RadioStation mergeOverride(RadioStation original) {
+    final override = _overrides[original.stationUuid];
+    if (override == null) return original;
+    return RadioStation(
+      stationUuid: original.stationUuid,
+      name: override.name.isNotEmpty ? override.name : original.name,
+      urlResolved: override.urlResolved.isNotEmpty
+          ? override.urlResolved
+          : original.urlResolved,
+      favicon: override.favicon.isNotEmpty
+          ? override.favicon
+          : original.favicon,
+      homepage: override.homepage.isNotEmpty
+          ? override.homepage
+          : original.homepage,
+      country: override.country.isNotEmpty
+          ? override.country
+          : original.country,
+      state: override.state.isNotEmpty ? override.state : original.state,
+      tags: override.tags.isNotEmpty ? override.tags : original.tags,
+      votes: override.votes > 0 ? override.votes : original.votes,
+      codec: override.codec.isNotEmpty ? override.codec : original.codec,
+      bitrate: override.bitrate > 0 ? override.bitrate : original.bitrate,
+      borderRadius: override.borderRadius != 0
+          ? override.borderRadius
+          : original.borderRadius,
+      customLogoBase64: override.customLogoBase64.isNotEmpty
+          ? override.customLogoBase64
+          : original.customLogoBase64,
+      isCustom: true,
+    );
+  }
 
   /// Gibt den effektiven Namen für einen Sender zurück (Override > Original).
   String effectiveName(RadioStation station) {
@@ -111,7 +161,8 @@ class CustomStationsService extends ChangeNotifier {
   Future<bool> importOverrides(List<RadioStation> importedOverrides) async {
     if (importedOverrides.isEmpty) return false;
     _overrides = {
-      for (final s in importedOverrides) s.stationUuid: s.copyWith(isCustom: true),
+      for (final s in importedOverrides)
+        s.stationUuid: s.copyWith(isCustom: true),
     };
     await _saveOverrides();
     notifyListeners();
@@ -145,8 +196,11 @@ class CustomStationsService extends ChangeNotifier {
       if (raw != null) {
         final list = json.decode(raw) as List<dynamic>;
         _stations = list
-            .map((e) => RadioStation.fromJson(e as Map<String, dynamic>)
-                .copyWith(isCustom: true))
+            .map(
+              (e) =>
+                  RadioStation.fromJson(e as Map<String, dynamic>)
+                      .copyWith(isCustom: true),
+            )
             .toList();
         notifyListeners();
       }

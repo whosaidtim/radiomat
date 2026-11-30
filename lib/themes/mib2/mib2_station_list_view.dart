@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:country_flags/country_flags.dart';
+
 import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/custom_stations_service.dart';
@@ -36,11 +38,7 @@ class Mib2StationListView extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onOpenSettings;
 
-  const Mib2StationListView({
-    super.key,
-    this.onBack,
-    this.onOpenSettings,
-  });
+  const Mib2StationListView({super.key, this.onBack, this.onOpenSettings});
 
   @override
   State<Mib2StationListView> createState() => _Mib2StationListViewState();
@@ -613,9 +611,9 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     final ambient = context.read<AmbientProvider>();
     final customService = context.read<CustomStationsService>();
 
-    // Bestehende Überride laden, falls vorhanden, sonst Original als Basis
-    final existingOverride = customService.getOverride(station.stationUuid);
-    final base = existingOverride ?? station;
+    // Bestehende Überschreibung mit den Originaldaten zusammenführen,
+    // damit beim erneuten Bearbeiten Name, Logo und Metadaten erhalten bleiben.
+    final base = customService.mergeOverride(station);
 
     final updated = await showCustomStationDialog(
       context,
@@ -765,13 +763,18 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               ),
               _buildSortButton(ambient),
               IconButton(
-                icon: Icon(Icons.settings_rounded, color: ambient.colors.primary),
+                icon: Icon(
+                  Icons.settings_rounded,
+                  color: ambient.colors.primary,
+                ),
                 tooltip: 'Einstellungen',
                 onPressed: widget.onOpenSettings,
               ),
               IconButton(
-                icon: Icon(Icons.arrow_back_rounded,
-                    color: ambient.colors.primary),
+                icon: Icon(
+                  Icons.arrow_back_rounded,
+                  color: ambient.colors.primary,
+                ),
                 tooltip: 'Zurück',
                 onPressed: _navigateBackInTree,
               ),
@@ -785,8 +788,10 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
         // Breadcrumb-Statuszeile
         Container(
           width: double.infinity,
-          padding:
-              EdgeInsets.symmetric(horizontal: 16, vertical: tight ? 4.0 : 8.0),
+          padding: EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: tight ? 4.0 : 8.0,
+          ),
           color: const Color(0xFF232323),
           child: Row(
             children: [
@@ -794,9 +799,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _breadcrumb.isEmpty
-                      ? 'Übersicht'
-                      : _breadcrumb.join(' ▸ '),
+                  _breadcrumb.isEmpty ? 'Übersicht' : _breadcrumb.join(' ▸ '),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -838,12 +841,18 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             decoration: InputDecoration(
               hintText: 'Suche',
               hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-              prefixIcon: Icon(Icons.search_rounded,
-                  color: ambient.colors.primary, size: 20),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                color: ambient.colors.primary,
+                size: 20,
+              ),
               suffixIcon: _searchController.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.clear_rounded,
-                          color: Colors.grey, size: 18),
+                      icon: const Icon(
+                        Icons.clear_rounded,
+                        color: Colors.grey,
+                        size: 18,
+                      ),
                       onPressed: _clearSearchInCurrentContext,
                     )
                   : null,
@@ -852,8 +861,9 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
-                borderSide:
-                    BorderSide(color: ambient.colors.primary.withAlpha(100)),
+                borderSide: BorderSide(
+                  color: ambient.colors.primary.withAlpha(100),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
@@ -918,10 +928,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
           child: Row(
             children: [
-              if (leading != null) ...[
-                leading,
-                const SizedBox(width: 16),
-              ],
+              if (leading != null) ...[leading, const SizedBox(width: 16)],
               Expanded(
                 child: Text(
                   title,
@@ -1086,7 +1093,8 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
 
   Widget _buildGermanStatesList(AmbientProvider ambient) {
     final states = [..._germanStates];
-    int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+    int byName(String a, String b) =>
+        a.toLowerCase().compareTo(b.toLowerCase());
     int count(String state) => _stateCounts[state] ?? 0;
 
     switch (_stateSort) {
@@ -1140,15 +1148,18 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     final filtered = q.isEmpty
         ? entries
         : entries
-            .where((entry) =>
-                customStations.effectiveName(entry.$1).toLowerCase().contains(q))
-            .toList();
+              .where(
+                (entry) => customStations
+                    .effectiveName(entry.$1)
+                    .toLowerCase()
+                    .contains(q),
+              )
+              .toList();
 
-    int byName((RadioStation, bool) a, (RadioStation, bool) b) =>
-        customStations
-            .effectiveName(a.$1)
-            .toLowerCase()
-            .compareTo(customStations.effectiveName(b.$1).toLowerCase());
+    int byName((RadioStation, bool) a, (RadioStation, bool) b) => customStations
+        .effectiveName(a.$1)
+        .toLowerCase()
+        .compareTo(customStations.effectiveName(b.$1).toLowerCase());
 
     switch (_customSort) {
       case _SortMode.nameAsc:
@@ -1235,8 +1246,11 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           subtitle: Row(
             children: [
               if (isOverride) ...[
-                Icon(Icons.tune_rounded,
-                    size: 14, color: ambient.colors.accent),
+                Icon(
+                  Icons.tune_rounded,
+                  size: 14,
+                  color: ambient.colors.accent,
+                ),
                 const SizedBox(width: 4),
                 Text(
                   'Modifizierter Sender',
@@ -1262,19 +1276,23 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: const Icon(Icons.edit_outlined,
-                    color: Colors.white70, size: 20),
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  color: Colors.white70,
+                  size: 20,
+                ),
                 tooltip: 'Bearbeiten',
                 onPressed: () => isOverride
                     ? _editStation(station)
                     : _editCustomStation(station),
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline,
-                    color: Colors.redAccent, size: 20),
-                tooltip: isOverride
-                    ? 'Überschreibung entfernen'
-                    : 'Löschen',
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.redAccent,
+                  size: 20,
+                ),
+                tooltip: isOverride ? 'Überschreibung entfernen' : 'Löschen',
                 onPressed: () => isOverride
                     ? customStations.removeOverride(station.stationUuid)
                     : customStations.removeStation(station.stationUuid),
@@ -1288,8 +1306,10 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   }
 
   Widget _buildStationList(
-      AmbientProvider ambient, RadioPlayerService player,
-      CustomStationsService customStations) {
+    AmbientProvider ambient,
+    RadioPlayerService player,
+    CustomStationsService customStations,
+  ) {
     if (_stations.isEmpty) {
       return const Center(
         child: Text(
@@ -1369,13 +1389,18 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             children: [
               IconButton(
                 icon: const Icon(
-                    Icons.edit_outlined, color: Colors.white70, size: 20),
+                  Icons.edit_outlined,
+                  color: Colors.white70,
+                  size: 20,
+                ),
                 tooltip: 'Bearbeiten',
                 onPressed: () => _editStation(station),
               ),
               Icon(
                 isCurrent ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
-                color: isCurrent ? ambient.colors.primary : Colors.grey.shade400,
+                color: isCurrent
+                    ? ambient.colors.primary
+                    : Colors.grey.shade400,
                 size: 26,
               ),
             ],
