@@ -25,6 +25,27 @@ class RadioCountry {
   }
 }
 
+/// Datenmodell für ein Bundesland/eine Region von radio-browser.info.
+class RadioState {
+  final String name;
+  final String countryCode;
+  final int stationCount;
+
+  const RadioState({
+    required this.name,
+    required this.countryCode,
+    required this.stationCount,
+  });
+
+  factory RadioState.fromJson(Map<String, dynamic> json) {
+    return RadioState(
+      name: (json['name'] as String? ?? '').trim(),
+      countryCode: (json['countrycode'] as String? ?? '').trim(),
+      stationCount: json['stationcount'] as int? ?? 0,
+    );
+  }
+}
+
 /// Service für die Kommunikation mit der radio-browser.info API.
 class RadioBrowserApi {
   static const String _baseUrl = 'https://de1.api.radio-browser.info/json';
@@ -154,6 +175,68 @@ class RadioBrowserApi {
       debugPrint('RadioBrowserApi Länder-Fehler: $e');
     }
     return [];
+  }
+
+  /// Alle Regionen/Bundesländer inkl. Senderanzahl laden (für Sortierung).
+  static Future<List<RadioState>> getStates({int limit = 100000}) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/states').replace(
+        queryParameters: {
+          'hidebroken': 'true',
+          'limit': '$limit',
+        },
+      );
+      final response = await http.get(uri, headers: _headers).timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode == 200) {
+        final body = response.body;
+        if (body.isEmpty) return [];
+        final dynamic decoded = json.decode(body);
+        if (decoded is! List<dynamic>) return [];
+        return decoded
+            .map((e) => RadioState.fromJson(e as Map<String, dynamic>))
+            .where((s) => s.name.isNotEmpty)
+            .toList();
+      }
+    } on Exception catch (e) {
+      debugPrint('RadioBrowserApi Regionen-Fehler: $e');
+    }
+    return [];
+  }
+
+  /// Senderanzahl je Tag/Genre (für die Sortierung der Kategorien).
+  static Future<Map<String, int>> getTagCounts({int limit = 1000}) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/tags').replace(
+        queryParameters: {
+          'order': 'stationcount',
+          'reverse': 'true',
+          'hidebroken': 'true',
+          'limit': '$limit',
+        },
+      );
+      final response = await http.get(uri, headers: _headers).timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode == 200) {
+        final body = response.body;
+        if (body.isEmpty) return {};
+        final dynamic decoded = json.decode(body);
+        if (decoded is! List<dynamic>) return {};
+        final counts = <String, int>{};
+        for (final entry in decoded) {
+          if (entry is! Map<String, dynamic>) continue;
+          final name = (entry['name'] as String? ?? '').trim().toLowerCase();
+          final count = entry['stationcount'] as int? ?? 0;
+          if (name.isNotEmpty) counts[name] = count;
+        }
+        return counts;
+      }
+    } on Exception catch (e) {
+      debugPrint('RadioBrowserApi Tag-Fehler: $e');
+    }
+    return {};
   }
 
   static Future<List<RadioStation>> _fetchStations(Uri uri) async {

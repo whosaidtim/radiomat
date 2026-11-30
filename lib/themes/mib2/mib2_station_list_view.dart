@@ -20,6 +20,16 @@ enum _StationViewLevel {
   globalSearch,
 }
 
+enum _SortMode {
+  nameAsc,
+  nameDesc,
+  countDesc,
+  countAsc,
+  germanyFirst,
+  customFirst,
+  modifiedFirst,
+}
+
 /// Senderliste im MIB2-Stil mit kontextbezogener Suche ("Suche"),
 /// eigenen Sendern, allen Ländern der API (inkl. Bundesländer) und Lazy-Loading.
 class Mib2StationListView extends StatefulWidget {
@@ -45,7 +55,16 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   List<RadioStation> _stations = [];
   List<RadioCountry> _countries = [];
   bool _countriesLoaded = false;
-  bool _sortCountriesByCount = true;
+
+  _SortMode _countrySort = _SortMode.nameAsc;
+  _SortMode _stateSort = _SortMode.nameAsc;
+  _SortMode _genreSort = _SortMode.nameAsc;
+  _SortMode _customSort = _SortMode.nameAsc;
+
+  Map<String, int> _stateCounts = {};
+  Map<String, int> _tagCounts = {};
+  bool _stateCountsLoaded = false;
+  bool _tagCountsLoaded = false;
 
   bool _isLoading = false;
   bool _isLoadingMore = false;
@@ -125,9 +144,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   Future<void> _ensureCountriesLoaded() async {
     if (_countriesLoaded) return;
     setState(() => _isLoading = true);
-    final countries = await RadioBrowserApi.getCountries(
-      sortByCount: _sortCountriesByCount,
-    );
+    final countries = await RadioBrowserApi.getCountries(sortByCount: false);
     if (!mounted) return;
     setState(() {
       _countries = countries;
@@ -136,10 +153,46 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     });
   }
 
-  Future<void> _toggleCountrySort() async {
-    _sortCountriesByCount = !_sortCountriesByCount;
-    _countriesLoaded = false;
-    await _ensureCountriesLoaded();
+  /// Lädt die Senderanzahl je Bundesland einmalig im Hintergrund.
+  Future<void> _ensureStateCountsLoaded() async {
+    if (_stateCountsLoaded) return;
+    _stateCountsLoaded = true;
+    final states = await RadioBrowserApi.getStates();
+    if (!mounted) return;
+    if (states.isEmpty) {
+      _stateCountsLoaded = false;
+      return;
+    }
+    final counts = <String, int>{};
+    for (final state in states) {
+      if (state.countryCode.toUpperCase() != 'DE') continue;
+      final name = state.name.toLowerCase();
+      String? best;
+      for (final canonical in _germanStates) {
+        if (name.contains(canonical.toLowerCase()) &&
+            (best == null || canonical.length > best.length)) {
+          best = canonical;
+        }
+      }
+      if (best != null) {
+        counts[best] = (counts[best] ?? 0) + state.stationCount;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _stateCounts = counts);
+  }
+
+  /// Lädt die Senderanzahl je Genre einmalig im Hintergrund.
+  Future<void> _ensureTagCountsLoaded() async {
+    if (_tagCountsLoaded) return;
+    _tagCountsLoaded = true;
+    final counts = await RadioBrowserApi.getTagCounts();
+    if (!mounted) return;
+    if (counts.isEmpty) {
+      _tagCountsLoaded = false;
+      return;
+    }
+    setState(() => _tagCounts = counts);
   }
 
   void _resetToRoot() {
@@ -320,6 +373,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           ..add('Deutschland');
         _stations.clear();
       });
+      _ensureStateCountsLoaded();
       return;
     }
 
@@ -432,6 +486,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
       _activeState = null;
       _stations.clear();
     });
+    _ensureTagCountsLoaded();
   }
 
   Future<void> _loadMoreStations() async {
@@ -509,6 +564,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             _stations.clear();
             _hasMore = false;
           });
+          _ensureStateCountsLoaded();
         } else if (_activeTag != null) {
           _openGenres();
         } else if (_activeCountry != null) {
@@ -571,6 +627,103 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     }
   }
 
+  _SortMode get _currentSort {
+    if (_level == _StationViewLevel.countries) return _countrySort;
+    if (_level == _StationViewLevel.germanStates) return _stateSort;
+    if (_level == _StationViewLevel.genres) return _genreSort;
+    if (_level == _StationViewLevel.customStations) return _customSort;
+    return _SortMode.nameAsc;
+  }
+
+  List<_SortMode> _sortOptionsForLevel(_StationViewLevel level) {
+    switch (level) {
+      case _StationViewLevel.countries:
+        return const [
+          _SortMode.nameAsc,
+          _SortMode.nameDesc,
+          _SortMode.countDesc,
+          _SortMode.countAsc,
+          _SortMode.germanyFirst,
+        ];
+      case _StationViewLevel.germanStates:
+      case _StationViewLevel.genres:
+        return const [
+          _SortMode.nameAsc,
+          _SortMode.nameDesc,
+          _SortMode.countDesc,
+          _SortMode.countAsc,
+        ];
+      case _StationViewLevel.customStations:
+        return const [
+          _SortMode.nameAsc,
+          _SortMode.nameDesc,
+          _SortMode.customFirst,
+          _SortMode.modifiedFirst,
+        ];
+      default:
+        return const [];
+    }
+  }
+
+  String _sortLabel(_SortMode mode) {
+    return switch (mode) {
+      _SortMode.nameAsc => 'Alphabet (A–Z)',
+      _SortMode.nameDesc => 'Alphabet (Z–A)',
+      _SortMode.countDesc => 'Anzahl der Sender (absteigend)',
+      _SortMode.countAsc => 'Anzahl der Sender (aufsteigend)',
+      _SortMode.germanyFirst => 'Deutschland zuerst',
+      _SortMode.customFirst => 'Eigene Sender zuerst',
+      _SortMode.modifiedFirst => 'Modifizierte Sender zuerst',
+    };
+  }
+
+  void _applySort(_SortMode mode) {
+    setState(() {
+      if (_level == _StationViewLevel.countries) _countrySort = mode;
+      if (_level == _StationViewLevel.germanStates) _stateSort = mode;
+      if (_level == _StationViewLevel.genres) _genreSort = mode;
+      if (_level == _StationViewLevel.customStations) _customSort = mode;
+    });
+    if (mode == _SortMode.countDesc || mode == _SortMode.countAsc) {
+      if (_level == _StationViewLevel.germanStates) {
+        _ensureStateCountsLoaded();
+      } else if (_level == _StationViewLevel.genres) {
+        _ensureTagCountsLoaded();
+      }
+    }
+  }
+
+  Widget _buildSortButton(AmbientProvider ambient) {
+    final options = _sortOptionsForLevel(_level);
+    if (options.isEmpty) return const SizedBox.shrink();
+    final current = _currentSort;
+
+    return PopupMenuButton<_SortMode>(
+      tooltip: 'Sortieren',
+      color: const Color(0xFF232323),
+      icon: Icon(Icons.sort_rounded, color: ambient.colors.accent),
+      initialValue: current,
+      onSelected: _applySort,
+      itemBuilder: (context) => [
+        for (final mode in options)
+          CheckedPopupMenuItem<_SortMode>(
+            value: mode,
+            checked: mode == current,
+            child: Text(
+              _sortLabel(mode),
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _countryDisplayName(RadioCountry country) {
+    return country.name.toLowerCase() == 'germany'
+        ? 'Deutschland'
+        : country.name;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
@@ -610,19 +763,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                 tooltip: 'Eigenen Sender hinzufügen',
                 onPressed: _addCustomStation,
               ),
-              if (_level == _StationViewLevel.countries)
-                IconButton(
-                  icon: Icon(
-                    _sortCountriesByCount
-                        ? Icons.sort_rounded
-                        : Icons.sort_by_alpha_rounded,
-                    color: ambient.colors.accent,
-                  ),
-                  tooltip: _sortCountriesByCount
-                      ? 'Alphabetisch sortieren'
-                      : 'Nach Senderanzahl sortieren',
-                  onPressed: _toggleCountrySort,
-                ),
+              _buildSortButton(ambient),
               IconButton(
                 icon: Icon(Icons.settings_rounded, color: ambient.colors.primary),
                 tooltip: 'Einstellungen',
@@ -837,6 +978,29 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
 
   Widget _buildGenreList(AmbientProvider ambient) {
     final entries = _genres.entries.toList();
+    int byName(MapEntry<String, String> a, MapEntry<String, String> b) =>
+        a.key.toLowerCase().compareTo(b.key.toLowerCase());
+    int count(MapEntry<String, String> entry) =>
+        _tagCounts[entry.value.toLowerCase()] ?? 0;
+
+    switch (_genreSort) {
+      case _SortMode.nameAsc:
+        entries.sort(byName);
+        break;
+      case _SortMode.nameDesc:
+        entries.sort((a, b) => byName(b, a));
+        break;
+      case _SortMode.countDesc:
+        entries.sort((a, b) => count(b).compareTo(count(a)));
+        break;
+      case _SortMode.countAsc:
+        entries.sort((a, b) => count(a).compareTo(count(b)));
+        break;
+      default:
+        entries.sort(byName);
+        break;
+    }
+
     return ListView.separated(
       itemCount: entries.length,
       separatorBuilder: (_, _) => _navDivider(ambient),
@@ -864,12 +1028,43 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     final flagHeight = (size.height * 0.036).clamp(20.0, 30.0);
     final flagWidth = flagHeight * 1.45;
 
+    final countries = [..._countries];
+    int byName(RadioCountry a, RadioCountry b) =>
+        _countryDisplayName(a)
+            .toLowerCase()
+            .compareTo(_countryDisplayName(b).toLowerCase());
+
+    switch (_countrySort) {
+      case _SortMode.nameAsc:
+        countries.sort(byName);
+        break;
+      case _SortMode.nameDesc:
+        countries.sort((a, b) => byName(b, a));
+        break;
+      case _SortMode.countDesc:
+        countries.sort((a, b) => b.stationCount.compareTo(a.stationCount));
+        break;
+      case _SortMode.countAsc:
+        countries.sort((a, b) => a.stationCount.compareTo(b.stationCount));
+        break;
+      case _SortMode.germanyFirst:
+        countries.sort((a, b) {
+          final aGermany = a.name.toLowerCase() == 'germany';
+          final bGermany = b.name.toLowerCase() == 'germany';
+          if (aGermany != bGermany) return aGermany ? -1 : 1;
+          return byName(a, b);
+        });
+        break;
+      default:
+        countries.sort(byName);
+        break;
+    }
+
     return ListView.separated(
-      itemCount: _countries.length,
+      itemCount: countries.length,
       separatorBuilder: (_, _) => _navDivider(ambient),
       itemBuilder: (context, index) {
-        final country = _countries[index];
-        final isGermany = country.name.toLowerCase() == 'germany';
+        final country = countries[index];
         final isoCode = country.isoCode.trim().toUpperCase();
         return _buildNavTile(
           leading: isoCode.isEmpty
@@ -882,7 +1077,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                     shape: const RoundedRectangle(3),
                   ),
                 ),
-          title: isGermany ? 'Deutschland' : country.name,
+          title: _countryDisplayName(country),
           onTap: () => _onCountryTap(country),
         );
       },
@@ -890,8 +1085,30 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   }
 
   Widget _buildGermanStatesList(AmbientProvider ambient) {
+    final states = [..._germanStates];
+    int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
+    int count(String state) => _stateCounts[state] ?? 0;
+
+    switch (_stateSort) {
+      case _SortMode.nameAsc:
+        states.sort(byName);
+        break;
+      case _SortMode.nameDesc:
+        states.sort((a, b) => byName(b, a));
+        break;
+      case _SortMode.countDesc:
+        states.sort((a, b) => count(b).compareTo(count(a)));
+        break;
+      case _SortMode.countAsc:
+        states.sort((a, b) => count(a).compareTo(count(b)));
+        break;
+      default:
+        states.sort(byName);
+        break;
+    }
+
     return ListView.separated(
-      itemCount: _germanStates.length + 1,
+      itemCount: states.length + 1,
       separatorBuilder: (_, _) => _navDivider(ambient),
       itemBuilder: (context, index) {
         if (index == 0) {
@@ -900,7 +1117,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             onTap: () => _loadByCountry('Deutschland', 'Germany'),
           );
         }
-        final state = _germanStates[index - 1];
+        final state = states[index - 1];
         return _buildNavTile(
           title: state,
           onTap: () => _loadByGermanState(state),
@@ -926,6 +1143,36 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             .where((entry) =>
                 customStations.effectiveName(entry.$1).toLowerCase().contains(q))
             .toList();
+
+    int byName((RadioStation, bool) a, (RadioStation, bool) b) =>
+        customStations
+            .effectiveName(a.$1)
+            .toLowerCase()
+            .compareTo(customStations.effectiveName(b.$1).toLowerCase());
+
+    switch (_customSort) {
+      case _SortMode.nameAsc:
+        filtered.sort(byName);
+        break;
+      case _SortMode.nameDesc:
+        filtered.sort((a, b) => byName(b, a));
+        break;
+      case _SortMode.customFirst:
+        filtered.sort((a, b) {
+          if (a.$2 != b.$2) return a.$2 ? 1 : -1;
+          return byName(a, b);
+        });
+        break;
+      case _SortMode.modifiedFirst:
+        filtered.sort((a, b) {
+          if (a.$2 != b.$2) return a.$2 ? -1 : 1;
+          return byName(a, b);
+        });
+        break;
+      default:
+        filtered.sort(byName);
+        break;
+    }
 
     if (filtered.isEmpty) {
       return Center(
