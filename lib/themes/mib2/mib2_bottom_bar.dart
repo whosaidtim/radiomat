@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../services/ambient_provider.dart';
 
 const Duration _labelAnimationDuration = Duration(milliseconds: 450);
@@ -29,8 +30,10 @@ class Mib2BottomBar extends StatelessWidget {
     // Die untere Navigationsleiste darf nicht in die System-Navigationsleiste
     // (padding.bottom) oder die Tastatur (viewInsets.bottom) hineinragen.
     final bottomInsets = media.padding.bottom + media.viewInsets.bottom;
-    final expandedHeight =
-        ((size.height - bottomInsets) * 0.105).clamp(58.0, 92.0);
+    final expandedHeight = ((size.height - bottomInsets) * 0.105).clamp(
+      58.0,
+      92.0,
+    );
     final collapsedHeight = (expandedHeight * 0.70).clamp(44.0, 64.0);
     final horizontalPadding = (size.width * 0.025).clamp(12.0, 44.0);
     final buttonPadding = (size.width * 0.012).clamp(4.0, 10.0);
@@ -48,46 +51,59 @@ class Mib2BottomBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF111111),
         border: Border(
-          top: BorderSide(
-            color: primary.withAlpha(140),
-            width: 1.5,
-          ),
+          top: BorderSide(color: primary.withAlpha(140), width: 1.5),
         ),
       ),
-      child: Row(
-        children: [
-          // Left-aligned: Band/Webradio (Dummy) und Senderliste
-          _BandIndicator(
-            expanded: expanded,
-            labelSize: labelSize,
-            iconSize: iconSize,
-            horizontalPadding: buttonPadding,
-          ),
-          SizedBox(width: gap),
-          _BottomBarButton(
-            icon: Icons.list_rounded,
-            label: 'Senderliste',
-            color: Colors.white,
-            iconSize: iconSize,
-            labelSize: labelSize,
-            horizontalPadding: buttonPadding,
-            showLabel: expanded,
-            onTap: onStationListTap,
-          ),
-          const Spacer(),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: Row(
+          children: [
+            // Links: Band/Webradio (Dummy) und Senderliste. Bei sehr schmalen
+            // Fenstern wird die Gruppe proportional verkleinert, statt
+            // horizontal überzulaufen.
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _BandIndicator(
+                      expanded: expanded,
+                      labelSize: labelSize,
+                      iconSize: iconSize,
+                      horizontalPadding: buttonPadding,
+                    ),
+                    SizedBox(width: gap),
+                    _BottomBarButton(
+                      icon: Icons.list_rounded,
+                      label: 'Senderliste',
+                      color: Colors.white,
+                      iconSize: iconSize,
+                      labelSize: labelSize,
+                      horizontalPadding: buttonPadding,
+                      showLabel: expanded,
+                      onTap: onStationListTap,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(width: gap),
 
-          // Right-aligned: Setup
-          _BottomBarButton(
-            icon: Icons.settings_rounded,
-            label: 'Setup',
-            color: Colors.white,
-            iconSize: iconSize,
-            labelSize: labelSize,
-            horizontalPadding: buttonPadding,
-            showLabel: expanded,
-            onTap: onSettingsTap,
-          ),
-        ],
+            // Rechts: Setup
+            _BottomBarButton(
+              icon: Icons.settings_rounded,
+              label: 'Setup',
+              color: Colors.white,
+              iconSize: iconSize,
+              labelSize: labelSize,
+              horizontalPadding: buttonPadding,
+              showLabel: expanded,
+              onTap: onSettingsTap,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -109,50 +125,50 @@ class _BandIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: horizontalPadding,
-        vertical: 2,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedSize(
-            duration: _labelAnimationDuration,
-            curve: Curves.easeInOutCubic,
-            alignment: Alignment.bottomCenter,
-            child: expanded
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      'Band',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: labelSize,
-                        fontWeight: FontWeight.w500,
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 2),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedSize(
+              duration: _labelAnimationDuration,
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: expanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        'Band',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: labelSize,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                  )
-                : const SizedBox(width: 0, height: 0),
-          ),
-          SizedBox(
-            height: iconSize,
-            child: Center(
-              child: Text(
-                'Webradio',
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: labelSize,
-                  fontWeight: FontWeight.w600,
+                    )
+                  : const SizedBox(width: 0, height: 0),
+            ),
+            SizedBox(
+              height: iconSize,
+              child: Center(
+                child: Text(
+                  'Webradio',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: labelSize,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -191,32 +207,35 @@ class _BottomBarButton extends StatelessWidget {
           horizontal: horizontalPadding,
           vertical: 2,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedSize(
-              duration: _labelAnimationDuration,
-              curve: Curves.easeInOutCubic,
-              alignment: Alignment.bottomCenter,
-              child: showLabel
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: labelSize,
-                          fontWeight: FontWeight.w500,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedSize(
+                duration: _labelAnimationDuration,
+                curve: Curves.easeInOutCubic,
+                alignment: Alignment.bottomCenter,
+                child: showLabel
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: labelSize,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    )
-                  : const SizedBox(width: 0, height: 0),
-            ),
-            Icon(icon, color: color, size: iconSize),
-          ],
+                      )
+                    : const SizedBox(width: 0, height: 0),
+              ),
+              Icon(icon, color: color, size: iconSize),
+            ],
+          ),
         ),
       ),
     );
