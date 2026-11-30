@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:country_flags/country_flags.dart';
 import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/custom_stations_service.dart';
@@ -9,14 +10,10 @@ import '../../services/radio_player_service.dart';
 import '../mib2/mib2_custom_station_dialog.dart';
 import '../mib2/mib2_station_logo.dart';
 
-/// Kategorie-Modus für die Senderliste.
-enum StationListMode {
-  genre,
-  country,
-}
-
 enum _StationViewLevel {
   root,
+  countries,
+  genres,
   germanStates,
   customStations,
   stations,
@@ -42,7 +39,6 @@ class Mib2StationListView extends StatefulWidget {
 class _Mib2StationListViewState extends State<Mib2StationListView> {
   static const int _pageSize = 60;
 
-  StationListMode _mode = StationListMode.genre;
   _StationViewLevel _level = _StationViewLevel.root;
 
   final List<String> _breadcrumb = [];
@@ -159,9 +155,6 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
       _hasMore = false;
       _currentOffset = 0;
     });
-    if (_mode == StationListMode.country) {
-      _ensureCountriesLoaded();
-    }
   }
 
   void _onSearchChanged(String value) {
@@ -190,6 +183,12 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
       return;
     }
 
+    if (_level == _StationViewLevel.countries ||
+        _level == _StationViewLevel.genres) {
+      setState(() {});
+      return;
+    }
+
     if (_level == _StationViewLevel.stations) {
       if (_activeTag != null) {
         await _loadByGenre(_breadcrumb.first, _activeTag!);
@@ -213,8 +212,10 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
       return;
     }
 
-    // Oberste Ebene oder deutsche Bundesländer-Übersicht: global über alle Sender
+    // Oberste Ebene oder Navigationsübersichten: global über alle Sender
     if (_level == _StationViewLevel.root ||
+        _level == _StationViewLevel.countries ||
+        _level == _StationViewLevel.genres ||
         _level == _StationViewLevel.germanStates ||
         _level == _StationViewLevel.globalSearch) {
       final isCountrySearch = _level == _StationViewLevel.germanStates;
@@ -402,6 +403,37 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     });
   }
 
+  Future<void> _openCountries() async {
+    _searchController.clear();
+    _searchQuery = '';
+    setState(() {
+      _level = _StationViewLevel.countries;
+      _breadcrumb
+        ..clear()
+        ..add('Sender nach Land sortiert');
+      _activeTag = null;
+      _activeCountry = null;
+      _activeState = null;
+      _stations.clear();
+    });
+    await _ensureCountriesLoaded();
+  }
+
+  void _openGenres() {
+    _searchController.clear();
+    _searchQuery = '';
+    setState(() {
+      _level = _StationViewLevel.genres;
+      _breadcrumb
+        ..clear()
+        ..add('Sender nach Kategorie sortiert');
+      _activeTag = null;
+      _activeCountry = null;
+      _activeState = null;
+      _stations.clear();
+    });
+  }
+
   Future<void> _loadMoreStations() async {
     setState(() => _isLoadingMore = true);
     List<RadioStation> more = [];
@@ -444,24 +476,47 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   }
 
   void _navigateBackInTree() {
-    if (_level == _StationViewLevel.globalSearch ||
-        _level == _StationViewLevel.customStations) {
-      _resetToRoot();
-    } else if (_level == _StationViewLevel.stations &&
-        _breadcrumb.length == 2 &&
-        _breadcrumb.first == 'Deutschland') {
-      _searchController.clear();
-      _searchQuery = '';
-      setState(() {
-        _level = _StationViewLevel.germanStates;
-        _breadcrumb.removeLast();
-        _stations.clear();
-        _hasMore = false;
-      });
-    } else if (_level != _StationViewLevel.root) {
-      _resetToRoot();
-    } else {
-      widget.onBack?.call();
+    switch (_level) {
+      case _StationViewLevel.root:
+        widget.onBack?.call();
+        return;
+      case _StationViewLevel.globalSearch:
+      case _StationViewLevel.customStations:
+      case _StationViewLevel.countries:
+      case _StationViewLevel.genres:
+        _resetToRoot();
+        return;
+      case _StationViewLevel.germanStates:
+        _searchController.clear();
+        _searchQuery = '';
+        setState(() {
+          _level = _StationViewLevel.countries;
+          _breadcrumb
+            ..clear()
+            ..add('Sender nach Land sortiert');
+          _stations.clear();
+          _hasMore = false;
+        });
+        _ensureCountriesLoaded();
+        return;
+      case _StationViewLevel.stations:
+        if (_breadcrumb.length == 2 && _breadcrumb.first == 'Deutschland') {
+          _searchController.clear();
+          _searchQuery = '';
+          setState(() {
+            _level = _StationViewLevel.germanStates;
+            _breadcrumb.removeLast();
+            _stations.clear();
+            _hasMore = false;
+          });
+        } else if (_activeTag != null) {
+          _openGenres();
+        } else if (_activeCountry != null) {
+          _openCountries();
+        } else {
+          _resetToRoot();
+        }
+        return;
     }
   }
 
@@ -555,8 +610,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                 tooltip: 'Eigenen Sender hinzufügen',
                 onPressed: _addCustomStation,
               ),
-              if (_level == _StationViewLevel.root &&
-                  _mode == StationListMode.country)
+              if (_level == _StationViewLevel.countries)
                 IconButton(
                   icon: Icon(
                     _sortCountriesByCount
@@ -569,25 +623,6 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                       : 'Nach Senderanzahl sortieren',
                   onPressed: _toggleCountrySort,
                 ),
-              IconButton(
-                icon: Icon(
-                  _mode == StationListMode.genre
-                      ? Icons.public_rounded
-                      : Icons.category_rounded,
-                  color: ambient.colors.primary,
-                ),
-                tooltip: _mode == StationListMode.genre
-                    ? 'Nach Land / Region gliedern'
-                    : 'Nach Genre gliedern',
-                onPressed: () {
-                  setState(() {
-                    _mode = _mode == StationListMode.genre
-                        ? StationListMode.country
-                        : StationListMode.genre;
-                  });
-                  _resetToRoot();
-                },
-              ),
               IconButton(
                 icon: Icon(Icons.settings_rounded, color: ambient.colors.primary),
                 tooltip: 'Einstellungen',
@@ -619,9 +654,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               Expanded(
                 child: Text(
                   _breadcrumb.isEmpty
-                      ? (_mode == StationListMode.genre
-                          ? 'Alle Genres'
-                          : 'Alle Länder (${_countries.length})')
+                      ? 'Übersicht'
                       : _breadcrumb.join(' ▸ '),
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   overflow: TextOverflow.ellipsis,
@@ -710,10 +743,11 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   ) {
     switch (_level) {
       case _StationViewLevel.root:
-        if (_mode == StationListMode.genre) {
-          return _buildGenreList(ambient, customStations);
-        }
-        return _buildCountryList(ambient, customStations);
+        return _buildRootList(ambient);
+      case _StationViewLevel.countries:
+        return _buildCountryList(ambient);
+      case _StationViewLevel.genres:
+        return _buildGenreList(ambient);
       case _StationViewLevel.germanStates:
         return _buildGermanStatesList(ambient);
       case _StationViewLevel.customStations:
@@ -724,101 +758,131 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     }
   }
 
-  Widget _buildCustomFolderTile(
-    AmbientProvider ambient,
-    CustomStationsService customStations,
-  ) {
-    return ListTile(
-      leading: Icon(Icons.star_rounded, color: ambient.colors.accent),
-      title: const Text(
-        'Eigene Sender',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
+  /// Gemeinsame, größere Zeile für Navigations-Einträge (ohne Ordner-Icons).
+  Widget _buildNavTile({
+    required String title,
+    required VoidCallback onTap,
+    Widget? leading,
+  }) {
+    final size = MediaQuery.sizeOf(context);
+    final rowHeight = (size.height * 0.078).clamp(60.0, 84.0);
+    final fontSize = (size.height * 0.024).clamp(17.0, 24.0);
+    final horizontalPadding = (size.width * 0.025).clamp(16.0, 40.0);
+
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: rowHeight,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                leading,
+                const SizedBox(width: 16),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      subtitle: Text(
-        customStations.overrides.isEmpty
-            ? '${customStations.stations.length} gespeichert'
-            : '${customStations.stations.length} eigene · '
-                '${customStations.overrides.length} modifiziert',
-        style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-      ),
-      trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
-      onTap: _openCustomStations,
     );
   }
 
-  Widget _buildGenreList(
-    AmbientProvider ambient,
-    CustomStationsService customStations,
-  ) {
+  Widget _navDivider(AmbientProvider ambient) {
+    return Divider(
+      color: ambient.colors.primary.withAlpha(64),
+      height: 1,
+      indent: 20,
+      endIndent: 16,
+    );
+  }
+
+  Widget _buildRootList(AmbientProvider ambient) {
+    return ListView.separated(
+      itemCount: 3,
+      separatorBuilder: (_, _) => _navDivider(ambient),
+      itemBuilder: (context, index) {
+        switch (index) {
+          case 0:
+            return _buildNavTile(
+              title: 'Eigene Sender',
+              onTap: _openCustomStations,
+            );
+          case 1:
+            return _buildNavTile(
+              title: 'Sender nach Land sortiert',
+              onTap: _openCountries,
+            );
+          default:
+            return _buildNavTile(
+              title: 'Sender nach Kategorie sortiert',
+              onTap: _openGenres,
+            );
+        }
+      },
+    );
+  }
+
+  Widget _buildGenreList(AmbientProvider ambient) {
     final entries = _genres.entries.toList();
     return ListView.separated(
-      itemCount: entries.length + 1,
-      separatorBuilder: (_, _) => Divider(
-        color: ambient.colors.primary.withAlpha(64),
-        height: 1,
-        indent: 16,
-      ),
+      itemCount: entries.length,
+      separatorBuilder: (_, _) => _navDivider(ambient),
       itemBuilder: (context, index) {
-        if (index == 0) {
-          return _buildCustomFolderTile(ambient, customStations);
-        }
-        final entry = entries[index - 1];
-        return ListTile(
-          leading: Icon(Icons.folder_rounded, color: ambient.colors.primary),
-          title: Text(
-            entry.key,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
+        final entry = entries[index];
+        return _buildNavTile(
+          title: entry.key,
           onTap: () => _loadByGenre(entry.key, entry.value),
         );
       },
     );
   }
 
-  Widget _buildCountryList(
-    AmbientProvider ambient,
-    CustomStationsService customStations,
-  ) {
+  Widget _buildCountryList(AmbientProvider ambient) {
+    if (_countries.isEmpty) {
+      return const Center(
+        child: Text(
+          'Keine Länder gefunden',
+          style: TextStyle(color: Colors.grey, fontSize: 16),
+        ),
+      );
+    }
+
+    final size = MediaQuery.sizeOf(context);
+    final flagHeight = (size.height * 0.036).clamp(20.0, 30.0);
+    final flagWidth = flagHeight * 1.45;
+
     return ListView.separated(
-      itemCount: _countries.length + 1,
-      separatorBuilder: (_, _) => Divider(
-        color: ambient.colors.primary.withAlpha(64),
-        height: 1,
-        indent: 16,
-      ),
+      itemCount: _countries.length,
+      separatorBuilder: (_, _) => _navDivider(ambient),
       itemBuilder: (context, index) {
-        if (index == 0) {
-          return _buildCustomFolderTile(ambient, customStations);
-        }
-        final country = _countries[index - 1];
+        final country = _countries[index];
         final isGermany = country.name.toLowerCase() == 'germany';
-        return ListTile(
-          leading: Icon(
-            isGermany ? Icons.flag_rounded : Icons.public_rounded,
-            color: ambient.colors.primary,
-          ),
-          title: Text(
-            isGermany ? 'Deutschland (Germany)' : country.name,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          subtitle: Text(
-            '${country.stationCount} Sender',
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-          ),
-          trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
+        final isoCode = country.isoCode.trim().toUpperCase();
+        return _buildNavTile(
+          leading: isoCode.isEmpty
+              ? null
+              : CountryFlag.fromCountryCode(
+                  isoCode,
+                  theme: ImageTheme(
+                    width: flagWidth,
+                    height: flagHeight,
+                    shape: const RoundedRectangle(3),
+                  ),
+                ),
+          title: isGermany ? 'Deutschland' : country.name,
           onTap: () => _onCountryTap(country),
         );
       },
@@ -828,39 +892,17 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
   Widget _buildGermanStatesList(AmbientProvider ambient) {
     return ListView.separated(
       itemCount: _germanStates.length + 1,
-      separatorBuilder: (_, _) => Divider(
-        color: ambient.colors.primary.withAlpha(64),
-        height: 1,
-        indent: 16,
-      ),
+      separatorBuilder: (_, _) => _navDivider(ambient),
       itemBuilder: (context, index) {
         if (index == 0) {
-          return ListTile(
-            leading: Icon(Icons.radio_rounded, color: ambient.colors.accent),
-            title: const Text(
-              'Alle Sender in Deutschland',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
+          return _buildNavTile(
+            title: 'Alle Sender in Deutschland',
             onTap: () => _loadByCountry('Deutschland', 'Germany'),
           );
         }
         final state = _germanStates[index - 1];
-        return ListTile(
-          leading: Icon(Icons.folder_rounded, color: ambient.colors.primary),
-          title: Text(
-            state,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
+        return _buildNavTile(
+          title: state,
           onTap: () => _loadByGermanState(state),
         );
       },
@@ -914,7 +956,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
       separatorBuilder: (_, _) => Divider(
         color: ambient.colors.primary.withAlpha(64),
         height: 1,
-        indent: 60,
+        indent: 72,
       ),
       itemBuilder: (context, index) {
         final (station, isOverride) = filtered[index];
@@ -929,14 +971,14 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               homepageUrl: station.homepage,
               streamUrl: station.urlResolved,
               customLogoBase64: customStations.effectiveLogo(station),
-              size: 40,
+              size: 48,
             ),
           ),
           title: Text(
             displayName,
             style: TextStyle(
               color: isCurrent ? ambient.colors.primary : Colors.white,
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal,
             ),
             maxLines: 1,
@@ -946,13 +988,13 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             children: [
               if (isOverride) ...[
                 Icon(Icons.tune_rounded,
-                    size: 13, color: ambient.colors.accent),
+                    size: 14, color: ambient.colors.accent),
                 const SizedBox(width: 4),
                 Text(
                   'Modifizierter Sender',
                   style: TextStyle(
                     color: ambient.colors.accent,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -961,7 +1003,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               Expanded(
                 child: Text(
                   station.urlResolved,
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1015,7 +1057,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
       separatorBuilder: (_, _) => Divider(
         color: ambient.colors.primary.withAlpha(64),
         height: 1,
-        indent: 60,
+        indent: 72,
       ),
       itemBuilder: (context, index) {
         if (index >= _stations.length) {
@@ -1052,14 +1094,14 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               homepageUrl: station.homepage,
               streamUrl: station.urlResolved,
               customLogoBase64: displayLogo,
-              size: 40,
+              size: 48,
             ),
           ),
           title: Text(
             displayName,
             style: TextStyle(
               color: isCurrent ? ambient.colors.primary : Colors.white,
-              fontSize: 15,
+              fontSize: 17,
               fontWeight: isCurrent ? FontWeight.w600 : FontWeight.normal,
             ),
             maxLines: 1,
@@ -1068,7 +1110,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           subtitle: subtitleParts.isNotEmpty
               ? Text(
                   subtitleParts.join(' · '),
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 )
@@ -1085,7 +1127,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
               Icon(
                 isCurrent ? Icons.graphic_eq_rounded : Icons.play_arrow_rounded,
                 color: isCurrent ? ambient.colors.primary : Colors.grey.shade400,
-                size: 24,
+                size: 26,
               ),
             ],
           ),

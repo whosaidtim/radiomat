@@ -38,7 +38,6 @@ class Mib2BottomBar extends StatelessWidget {
     final iconSize = (expandedHeight * 0.37).clamp(22.0, 34.0);
     final labelSize = (expandedHeight * 0.20).clamp(12.0, 17.0);
     final primary = ambient.colors.primary;
-    final accent = ambient.colors.accent;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 500),
@@ -60,8 +59,6 @@ class Mib2BottomBar extends StatelessWidget {
           // Left-aligned: Band/Webradio (Dummy) und Senderliste
           _BandIndicator(
             expanded: expanded,
-            primary: primary,
-            accent: accent,
             labelSize: labelSize,
             iconSize: iconSize,
             horizontalPadding: buttonPadding,
@@ -70,7 +67,7 @@ class Mib2BottomBar extends StatelessWidget {
           _BottomBarButton(
             icon: Icons.list_rounded,
             label: 'Senderliste',
-            color: primary,
+            color: Colors.white,
             iconSize: iconSize,
             labelSize: labelSize,
             horizontalPadding: buttonPadding,
@@ -83,7 +80,7 @@ class Mib2BottomBar extends StatelessWidget {
           _BottomBarButton(
             icon: Icons.settings_rounded,
             label: 'Setup',
-            color: primary,
+            color: Colors.white,
             iconSize: iconSize,
             labelSize: labelSize,
             horizontalPadding: buttonPadding,
@@ -98,16 +95,12 @@ class Mib2BottomBar extends StatelessWidget {
 
 class _BandIndicator extends StatelessWidget {
   final bool expanded;
-  final Color primary;
-  final Color accent;
   final double labelSize;
   final double iconSize;
   final double horizontalPadding;
 
   const _BandIndicator({
     required this.expanded,
-    required this.primary,
-    required this.accent,
     required this.labelSize,
     required this.iconSize,
     required this.horizontalPadding,
@@ -136,7 +129,7 @@ class _BandIndicator extends StatelessWidget {
                       maxLines: 1,
                       softWrap: false,
                       style: TextStyle(
-                        color: accent,
+                        color: Colors.white,
                         fontSize: labelSize,
                         fontWeight: FontWeight.w500,
                       ),
@@ -152,7 +145,7 @@ class _BandIndicator extends StatelessWidget {
                 maxLines: 1,
                 softWrap: false,
                 style: TextStyle(
-                  color: primary,
+                  color: Colors.white,
                   fontSize: labelSize,
                   fontWeight: FontWeight.w600,
                 ),
@@ -191,6 +184,8 @@ class _BottomBarButton extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: horizontalPadding,
