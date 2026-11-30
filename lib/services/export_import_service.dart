@@ -72,8 +72,7 @@ class ExportImportService {
       final result = await FilePicker.platform.saveFile(
         dialogTitle: 'Radiomat-Konfiguration exportieren',
         fileName: 'radiomat_config.radiomat',
-        type: FileType.custom,
-        allowedExtensions: ['radiomat'],
+        type: FileType.any,
         bytes: bytes,
       );
       if (result != null) {
@@ -92,11 +91,15 @@ class ExportImportService {
     try {
       final result = await FilePicker.platform.pickFiles(
         dialogTitle: 'Radiomat-Konfiguration importieren',
-        type: FileType.custom,
-        allowedExtensions: ['radiomat'],
+        type: FileType.any,
         withData: true,
       );
       if (result != null && result.files.isNotEmpty) {
+        final fileName = result.files.first.name;
+        if (!fileName.toLowerCase().endsWith('.radiomat')) {
+          debugPrint('Import-Fehler: Datei hat keine .radiomat-Endung');
+          return null;
+        }
         final bytes = result.files.first.bytes;
         if (bytes != null) {
           final jsonStr = utf8.decode(bytes);

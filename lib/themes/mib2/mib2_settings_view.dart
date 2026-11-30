@@ -495,19 +495,32 @@ class Mib2SettingsView extends StatelessWidget {
       final favorites = context.read<FavoritesService>();
       final customStations = context.read<CustomStationsService>();
       final settings = context.read<SettingsService>();
-      await ExportImportService.applyImport(
-        data,
-        ambient,
-        favorites,
-        customStationsService: customStations,
-        settingsService: settings,
-      );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Konfiguration erfolgreich importiert'),
-          ),
+      try {
+        await ExportImportService.applyImport(
+          data,
+          ambient,
+          favorites,
+          customStationsService: customStations,
+          settingsService: settings,
         );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Konfiguration erfolgreich importiert'),
+            ),
+          );
+        }
+      } catch (e) {
+        debugPrint('Import-Anwendungsfehler: $e');
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Import fehlgeschlagen: $e'),
+              backgroundColor: Colors.redAccent,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
       }
     }
   }
