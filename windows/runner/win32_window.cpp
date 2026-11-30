@@ -206,6 +206,16 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
     }
+    case WM_GETMINMAXINFO: {
+      // Mindestfenstergröße, damit das Layout (Header, 6 Favoriten-Kacheln,
+      // untere Navigationsleiste) nicht überläuft.
+      if (lparam != 0) {
+        auto lpMMI = reinterpret_cast<LPMINMAXINFO>(lparam);
+        lpMMI->ptMinTrackSize.x = 800;
+        lpMMI->ptMinTrackSize.y = 600;
+      }
+      return 0;
+    }
 
     case WM_ACTIVATE:
       if (child_content_ != nullptr) {
