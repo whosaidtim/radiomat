@@ -1214,6 +1214,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: Mib2StationLogo(
+              cacheKey: station.stationUuid,
               faviconUrl: customStations.effectiveFavicon(station),
               homepageUrl: station.homepage,
               streamUrl: station.urlResolved,
@@ -1337,6 +1338,7 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: Mib2StationLogo(
+              cacheKey: station.stationUuid,
               faviconUrl: displayFavicon,
               homepageUrl: station.homepage,
               streamUrl: station.urlResolved,

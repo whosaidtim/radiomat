@@ -4,7 +4,7 @@ import 'radio_station.dart';
 
 /// Komplettes Export-/Import-Format für .radiomat-Dateien.
 class RadiomatExport {
-  static const int currentSchemaVersion = 3;
+  static const int currentSchemaVersion = 4;
 
   final int schemaVersion;
   final AmbientColors ambientColors;
@@ -13,6 +13,8 @@ class RadiomatExport {
   final List<RadioStation> customStations;
   /// Überschreibungen bestehender Sender (Name, Logo) pro stationUuid.
   final List<RadioStation> stationOverrides;
+  /// Aufgelöste Senderlogos als Base64 pro stationUuid.
+  final Map<String, String> stationLogos;
   final String activeThemeId;
   final Map<String, dynamic> settings;
 
@@ -23,6 +25,7 @@ class RadiomatExport {
     required this.favoritesPages,
     this.customStations = const [],
     this.stationOverrides = const [],
+    this.stationLogos = const {},
     this.activeThemeId = 'mib2',
     this.settings = const {},
   });
@@ -35,6 +38,7 @@ class RadiomatExport {
       'favoritesPages': favoritesPages.map((p) => p.toJson()).toList(),
       'customStations': customStations.map((s) => s.toJson()).toList(),
       'stationOverrides': stationOverrides.map((s) => s.toJson()).toList(),
+      'stationLogos': stationLogos,
       'activeThemeId': activeThemeId,
       'settings': settings,
     };
@@ -65,6 +69,14 @@ class RadiomatExport {
                   .copyWith(isCustom: true))
               .toList() ??
           const [],
+      stationLogos: {
+        if (json['stationLogos'] is Map<String, dynamic>)
+          for (final entry
+              in (json['stationLogos'] as Map<String, dynamic>).entries)
+            if (entry.value is String &&
+                (entry.value as String).isNotEmpty)
+              entry.key: entry.value as String,
+      },
       activeThemeId: json['activeThemeId'] as String? ?? 'mib2',
       settings: json['settings'] as Map<String, dynamic>? ?? {},
     );

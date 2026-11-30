@@ -157,6 +157,7 @@ class _FavoriteSlotTile extends StatelessWidget {
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(6),
                         child: Mib2StationLogo(
+                          cacheKey: slot.station!.stationUuid,
                           faviconUrl:
                               customStations.effectiveFavicon(slot.station!),
                           homepageUrl: slot.station!.homepage,

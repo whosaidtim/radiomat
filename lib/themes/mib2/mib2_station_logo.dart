@@ -1,15 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../services/image_loader_io.dart';
-
-/// In-Memory-Cache für geladene Senderlogo-Bytes (inkl. Negativ-Cache).
-final Map<String, Uint8List?> _logoCache = {};
+import '../../services/logo_cache_service.dart';
 
 /// Senderlogo-Widget mit Hybrid-Unterstützung:
 /// 1. Eingebettetes Base64-Logo (für eigene Sender)
-/// 2. Robuster nativer HTTP-Loader (HTTPS/HTTP-Fallback, Redirects, Domain-Favicon)
+/// 2. Lokaler Logo-Cache und mehrstufiger kostenloser Logo-Resolver
+/// 3. Robuster nativer HTTP-Loader (HTTPS/HTTP-Fallback, Redirects, Domain-Favicon)
 /// Bei leerem favicon wird auf die Domain der Stream-URL oder der Homepage ausgewichen.
 /// Alle Logos werden konsistent quadratisch mit abgerundeten Ecken dargestellt
 /// (BoxFit.cover, damit runde Logos die Fläche ausfüllen und nicht drum herum stehen).
@@ -23,6 +23,7 @@ class Mib2StationLogo extends StatefulWidget {
   final String customLogoBase64;
   final double size;
   final int borderRadius;
+  final String cacheKey;
 
   const Mib2StationLogo({
     super.key,
@@ -32,14 +33,8 @@ class Mib2StationLogo extends StatefulWidget {
     this.customLogoBase64 = '',
     this.size = 48,
     this.borderRadius = 0,
+    this.cacheKey = '',
   });
-
-  /// Mindestauflösung für geladene Logos (in px).
-  static const double minLogoSize = 500;
-
-  /// Unter dieser Bildbreite/Höhe wird ein Favicon als zu klein angesehen
-  /// und stattdessen das Fallback-Icon angezeigt.
-  static const double tooSmallThreshold = 200;
 
   @override
   State<Mib2StationLogo> createState() => _Mib2StationLogoState();
@@ -50,9 +45,13 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   Uint8List? _customLogoBytes;
   bool _loading = false;
   bool _failed = false;
+  Timer? _fallbackTimer;
 
-  String get _cacheKey =>
-      '${widget.faviconUrl}|${widget.homepageUrl}|${widget.streamUrl}';
+  @override
+  void dispose() {
+    _fallbackTimer?.cancel();
+    super.dispose();
+  }
 
   /// Effektive Homepage-URL: eigene Homepage, sonst aus dem Stream-URL
   /// abgeleitete Domain (Domain-Favicon-Fallback bei leerem favicon).
@@ -63,7 +62,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
     if (stream.isNotEmpty) {
       final uri = Uri.tryParse(stream);
       if (uri != null && uri.host.isNotEmpty) {
-        return 'https://${uri.host}';
+        return '${uri.scheme}://${uri.host}';
       }
     }
     return '';
@@ -83,7 +82,8 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
         oldWidget.homepageUrl != widget.homepageUrl ||
         oldWidget.streamUrl != widget.streamUrl ||
         oldWidget.customLogoBase64 != widget.customLogoBase64 ||
-        oldWidget.borderRadius != widget.borderRadius) {
+        oldWidget.borderRadius != widget.borderRadius ||
+        oldWidget.cacheKey != widget.cacheKey) {
       _decodeCustomLogo();
       _bytes = null;
       _failed = false;
@@ -107,58 +107,84 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   }
 
   Future<void> _loadIfNeeded() async {
-    if (widget.customLogoBase64.isNotEmpty) return;
+    if (_customLogoBytes != null) return;
 
     final url = widget.faviconUrl.trim();
     final home = _effectiveHomepage;
-    if (url.isEmpty && home.isEmpty) return;
-
-    if (_logoCache.containsKey(_cacheKey)) {
-      final cached = _logoCache[_cacheKey];
-      setState(() {
-        _bytes = cached;
-        _failed = cached == null;
-        _loading = false;
-      });
-      return;
-    }
+    final stream = widget.streamUrl.trim();
+    if (url.isEmpty && home.isEmpty && stream.isEmpty) return;
 
     setState(() {
       _loading = true;
       _failed = false;
     });
 
-    final loaded = await fetchImageBytesNative(url, homepageUrl: home);
-    if (_logoCache.length > 400) {
-      _logoCache.clear();
-    }
-
-    // Prüfe Bildgröße: Zu kleine Bilder werden nicht akzeptiert, um
-    // unscharfe Hochskalierungen kleiner Favicons zu vermeiden.
-    Uint8List? usableBytes;
-    if (loaded != null) {
-      try {
-        final codec = await ui.instantiateImageCodec(loaded);
-        final frame = await codec.getNextFrame();
-        final img = frame.image;
-        if (img.width >= Mib2StationLogo.tooSmallThreshold.round() &&
-            img.height >= Mib2StationLogo.tooSmallThreshold.round()) {
-          usableBytes = loaded;
+    final logoCache = _logoCache;
+    if (logoCache != null && widget.cacheKey.isNotEmpty) {
+      await logoCache.ensureLoaded();
+      final cachedBase64 = logoCache.logoFor(widget.cacheKey);
+      if (cachedBase64 != null && cachedBase64.isNotEmpty) {
+        try {
+          final bytes = base64Decode(cachedBase64);
+          if (!mounted) return;
+          setState(() {
+            _bytes = bytes;
+            _loading = false;
+            _failed = false;
+          });
+          return;
+        } catch (_) {
+          // Ungültiger Cache-Eintrag: normal weiter auflösen.
         }
-        img.dispose();
-      } catch (_) {
-        usableBytes = null;
       }
     }
 
-    _logoCache[_cacheKey] = usableBytes;
+    _fallbackTimer?.cancel();
+    _fallbackTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted || _bytes != null) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    });
 
+    final loaded = await resolveStationLogo(
+      cacheKey: widget.cacheKey,
+      faviconUrl: url,
+      homepageUrl: home,
+      streamUrl: stream,
+      onProgress: (bytes, dimension) {
+        if (!mounted) return;
+        _fallbackTimer?.cancel();
+        // Erstes brauchbares Logo sofort anzeigen; höher aufgelöste
+        // Kandidaten ersetzen es anschließend automatisch.
+        setState(() {
+          _bytes = bytes;
+          _failed = false;
+          _loading = false;
+        });
+      },
+    );
+
+    _fallbackTimer?.cancel();
     if (!mounted) return;
     setState(() {
-      _bytes = usableBytes;
-      _failed = usableBytes == null;
+      _bytes = loaded;
+      _failed = loaded == null;
       _loading = false;
     });
+
+    if (loaded != null && logoCache != null && widget.cacheKey.isNotEmpty) {
+      await logoCache.saveLogo(widget.cacheKey, loaded);
+    }
+  }
+
+  LogoCacheService? get _logoCache {
+    try {
+      return Provider.of<LogoCacheService>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

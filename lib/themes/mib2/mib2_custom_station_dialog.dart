@@ -219,6 +219,7 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: Mib2StationLogo(
+                        cacheKey: widget.existing?.stationUuid ?? '',
                         faviconUrl: _logoUrlController.text.trim(),
                         customLogoBase64: _customLogoBase64,
                         size: 52,

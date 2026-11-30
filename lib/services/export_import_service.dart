@@ -8,6 +8,7 @@ import '../models/radio_station.dart';
 import 'ambient_provider.dart';
 import 'custom_stations_service.dart';
 import 'favorites_service.dart';
+import 'logo_cache_service.dart';
 import 'settings_service.dart';
 import 'file_writer_io.dart';
 
@@ -20,6 +21,7 @@ class ExportImportService {
     required List<FavoritesPage> favoritesPages,
     List<RadioStation> customStations = const [],
     List<RadioStation> stationOverrides = const [],
+    Map<String, String> stationLogos = const {},
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) {
@@ -29,6 +31,7 @@ class ExportImportService {
       favoritesPages: favoritesPages,
       customStations: customStations,
       stationOverrides: stationOverrides,
+      stationLogos: stationLogos,
       activeThemeId: activeThemeId,
       settings: settings,
     );
@@ -54,6 +57,7 @@ class ExportImportService {
     required List<FavoritesPage> favoritesPages,
     List<RadioStation> customStations = const [],
     List<RadioStation> stationOverrides = const [],
+    Map<String, String> stationLogos = const {},
     String activeThemeId = 'mib2',
     Map<String, dynamic> settings = const {},
   }) async {
@@ -63,6 +67,7 @@ class ExportImportService {
       favoritesPages: favoritesPages,
       customStations: customStations,
       stationOverrides: stationOverrides,
+      stationLogos: stationLogos,
       activeThemeId: activeThemeId,
       settings: settings,
     );
@@ -118,6 +123,7 @@ class ExportImportService {
     AmbientProvider ambientProvider,
     FavoritesService favoritesService, {
     CustomStationsService? customStationsService,
+    LogoCacheService? logoCacheService,
     SettingsService? settingsService,
   }) async {
     await ambientProvider.importData(data.ambientColors, data.customPresets);
@@ -125,6 +131,9 @@ class ExportImportService {
     if (customStationsService != null) {
       await customStationsService.importStations(data.customStations);
       await customStationsService.importOverrides(data.stationOverrides);
+    }
+    if (logoCacheService != null) {
+      await logoCacheService.importLogos(data.stationLogos);
     }
     if (settingsService != null &&
         data.settings['displayConfig'] is Map<String, dynamic>) {

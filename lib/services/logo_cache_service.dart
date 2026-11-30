@@ -1,0 +1,108 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Persistiert aufgelöste Senderlogos als Base64, damit sie ohne erneuten
+/// Netzwerkzugriff verfügbar sind und in `.radiomat`-Backups exportiert
+/// werden können.
+class LogoCacheService extends ChangeNotifier {
+  static const String _fileName = 'station_logos.json';
+
+  final Map<String, String> _logos = {};
+  bool _loaded = false;
+  Future<void>? _loading;
+  Timer? _persistTimer;
+
+  @override
+  void dispose() {
+    _persistTimer?.cancel();
+    super.dispose();
+  }
+
+  Map<String, String> get logos => Map.unmodifiable(_logos);
+
+  String? logoFor(String stationUuid) {
+    if (stationUuid.isEmpty) return null;
+    return _logos[stationUuid];
+  }
+
+  Future<void> ensureLoaded() {
+    if (_loaded) return Future.value();
+    return _loading ??= _load();
+  }
+
+  Future<void> saveLogo(String stationUuid, Uint8List bytes) async {
+    if (stationUuid.isEmpty || bytes.isEmpty) return;
+    await ensureLoaded();
+    final encoded = base64Encode(bytes);
+    if (_logos[stationUuid] == encoded) return;
+    _logos[stationUuid] = encoded;
+    notifyListeners();
+    _schedulePersist();
+  }
+
+  Future<void> importLogos(Map<String, String> imported) async {
+    if (imported.isEmpty) return;
+    await ensureLoaded();
+    _logos.addAll(imported);
+    notifyListeners();
+    await _persist();
+  }
+
+  void _schedulePersist() {
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 400), _persist);
+  }
+
+  Future<void> _load() async {
+    try {
+      final file = await _cacheFile();
+      if (file != null && await file.exists()) {
+        final raw = await file.readAsString();
+        if (raw.isNotEmpty) {
+          final decoded = json.decode(raw);
+          if (decoded is Map<String, dynamic>) {
+            for (final entry in decoded.entries) {
+              final value = entry.value;
+              if (value is String && value.isNotEmpty) {
+                _logos[entry.key] = value;
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Logo-Base64-Ladefehler: $e');
+    } finally {
+      _loaded = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _persist() async {
+    try {
+      final file = await _cacheFile();
+      if (file == null) return;
+      final temp = File('${file.path}.tmp');
+      await temp.writeAsString(json.encode(_logos), flush: true);
+      await temp.rename(file.path);
+    } catch (e) {
+      debugPrint('Logo-Base64-Speicherfehler: $e');
+    }
+  }
+
+  Future<File?> _cacheFile() async {
+    try {
+      final base = await getApplicationSupportDirectory();
+      final dir = Directory('${base.path}${Platform.pathSeparator}logo_cache');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      return File('${dir.path}${Platform.pathSeparator}$_fileName');
+    } catch (e) {
+      debugPrint('Logo-Base64-Verzeichnisfehler: $e');
+      return null;
+    }
+  }
+}

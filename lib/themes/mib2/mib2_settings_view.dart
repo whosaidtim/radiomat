@@ -7,6 +7,7 @@ import '../../services/ambient_provider.dart';
 import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/export_import_service.dart';
+import '../../services/logo_cache_service.dart';
 import '../../services/settings_service.dart';
 import 'mib2_custom_station_dialog.dart';
 import 'mib2_station_logo.dart';
@@ -271,6 +272,7 @@ class Mib2SettingsView extends StatelessWidget {
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: Mib2StationLogo(
+                                cacheKey: station.stationUuid,
                                 faviconUrl:
                                     customService.effectiveFavicon(station),
                                 homepageUrl: station.homepage,
@@ -513,13 +515,16 @@ class Mib2SettingsView extends StatelessWidget {
     final ambient = context.read<AmbientProvider>();
     final favorites = context.read<FavoritesService>();
     final customStations = context.read<CustomStationsService>();
+    final logoCache = context.read<LogoCacheService>();
     final settings = context.read<SettingsService>();
+    await logoCache.ensureLoaded();
     final success = await ExportImportService.exportToFile(
       ambientColors: ambient.colors,
       customPresets: ambient.customPresets,
       favoritesPages: favorites.pages,
       customStations: customStations.stations,
       stationOverrides: customStations.overrides,
+      stationLogos: logoCache.logos,
       settings: {'displayConfig': settings.displayConfig.toJson()},
     );
     if (context.mounted) {
@@ -539,6 +544,7 @@ class Mib2SettingsView extends StatelessWidget {
       final ambient = context.read<AmbientProvider>();
       final favorites = context.read<FavoritesService>();
       final customStations = context.read<CustomStationsService>();
+      final logoCache = context.read<LogoCacheService>();
       final settings = context.read<SettingsService>();
       try {
         await ExportImportService.applyImport(
@@ -546,6 +552,7 @@ class Mib2SettingsView extends StatelessWidget {
           ambient,
           favorites,
           customStationsService: customStations,
+          logoCacheService: logoCache,
           settingsService: settings,
         );
         if (context.mounted) {

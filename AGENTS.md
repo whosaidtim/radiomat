@@ -20,7 +20,7 @@
 radiomat/
 ├── AGENTS.md                           # Verbindliche Architektur- und Agenten-Dokumentation
 ├── analysis_options.yaml               # Linter-Konfiguration (flutter_lints)
-├── pubspec.yaml                        # Abhängigkeiten (provider, http, media_kit, shared_preferences, file_picker, country_flags, etc.)
+├── pubspec.yaml                        # Abhängigkeiten (provider, http, media_kit, shared_preferences, file_picker, country_flags, path_provider, etc.)
 ├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission)
 ├── linux/                              # Linux-Desktop-Konfiguration
 ├── windows/                            # Windows-Desktop-Konfiguration
@@ -42,7 +42,8 @@ radiomat/
     │   ├── favorites_service.dart      # Verwaltung & Persistierung der Favoriten-Seiten
     │   ├── icy_metadata_stub.dart      # Web-Stub für ICY-Stream-Metadaten
     │   ├── icy_metadata_io.dart        # Native ICY-StreamTitle-Parser (Icy-MetaData: 1 / icy-metaint)
-    │   ├── image_loader_io.dart        # Robuster nativer HTTP-Logo-Loader (HTTPS/HTTP-Wechsel, Redirects, Domain-Favicon-Fallback)
+    │   ├── image_loader_io.dart        # Mehrstufiger Logo-Resolver (Cache, favicon, Website-Metadaten, Manifest, icy-logo) + Platten-Cache
+    │   ├── logo_cache_service.dart     # Persistiert aufgelöste Logos als Base64 für Export/Import
     │   ├── radio_browser_api.dart      # HTTP-Client für https://de1.api.radio-browser.info/json (kontextbezogene Suche, Länder, Pagination)
     │   ├── radio_player_service.dart   # Plattformübergreifender Audio-Player (media_kit) + erweiterter ICY-Parser
     │   └── settings_service.dart       # Persistente Einstellungen (PlayerDisplayConfig für Header-Anzeigefelder)
@@ -55,7 +56,7 @@ radiomat/
             ├── mib2_favorites_grid.dart      # Dynamisch über volle Fensterbreite skalierte 6er-Favoriten-Kachelreihe
             ├── mib2_pagination_dots.dart     # Dynamisch skalierte Seiten-Indikatoren
             ├── mib2_bottom_bar.dart          # Animiert aufklappbare untere Navigationsleiste (Webradio/Band-Dummy, Senderliste, Setup)
-            ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, nativer HTTP-Loader, Domain-Fallback, Größen-Check ab 200px, BoxFit.cover für konsistente quadratische Darstellung)
+            ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, Logo-Resolver mit Platten-Cache, Website-/Icy-Quellen, BoxFit.cover)
             ├── mib2_station_list_view.dart   # Einstiegsmenü (Eigene/Land/Kategorie), kontextbezogene Suche ("Suche"), Länderflaggen, alle Länder/Bundesländer, Lazy Loading
             ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 500x500 PNG Base64-Skalierung)
             └── mib2_settings_view.dart       # Einstellungen (Ambientebeleuchtung, Custom-Presets, Player-Anzeige, Eigene Sender, Favoriten-Seitenanzahl, Export/Import)
@@ -112,7 +113,7 @@ Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben 
 - **`RadioCountry`** (`lib/services/radio_browser_api.dart`): Land mit `name`, `isoCode` und `stationCount`.
 - **`FavoriteSlot`** (`lib/models/favorite_slot.dart`): Einzelner Speicherplatz auf einer Favoriten-Seite (`station`, `isEmpty`, `isNotEmpty`).
 - **`FavoritesPage`** (`lib/models/favorites_page.dart`): Eine Seite mit fest `slotsPerPage = 6` Favoriten-Plätzen.
-- **`RadiomatExport`** (`lib/models/radiomat_export.dart`): Kapselt `schemaVersion` (aktuell `3`), `ambientColors`, `customPresets`, `favoritesPages`, `customStations`, `stationOverrides` und `settings` (abwärtskompatibel zu v1 & v2).
+- **`RadiomatExport`** (`lib/models/radiomat_export.dart`): Kapselt `schemaVersion` (aktuell `4`), `ambientColors`, `customPresets`, `favoritesPages`, `customStations`, `stationOverrides`, `stationLogos` (Base64-Logos pro `stationUuid`) und `settings` (abwärtskompatibel zu v1–v3).
 
 ---
 
@@ -122,7 +123,7 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 
 ```json
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "ambientColors": {
     "primary": 4278235376,
     "accent": 4278221015
@@ -155,6 +156,9 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
       "isCustom": true
     }
   ],
+  "stationLogos": {
+    "de12345": "<Base64-PNG/JPG des automatisch geladenen Logos>"
+  },
   "activeThemeId": "mib2",
   "settings": {
     "displayConfig": {
@@ -172,13 +176,17 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 
 - **MIB2 / MIB2.5 Referenz-Theme (`lib/themes/mib2/`)**:
   - **Radio-Player**: Vollbild-Skalierung ohne Breitenbegrenzung, frei konfigurierbare 3-zeilige Header-Anzeige, erweiterter ICY-Parser (`-`, `–`, `|`, `/`), funktionale `<` / `>`-Pfeiltasten zum Durchschalten der Favoriten über alle Seiten hinweg, horizontales Wischen (Swipe) zwischen den Favoriten-Seiten, Speichern des laufenden Senders per **Long-Press** auf leeren Slot (mit visuellem Flash in Farbe 1), Long-Press auf belegten Slot öffnet Dialog mit „Überschreiben“ oder „Löschen“ (einzelnes Löschen), Löschen aller Favoriten über das **Setup** („Alle Favoriten löschen“ mit Bestätigungsdialog), **Stop durch erneutes Tippen auf die aktive Sender-Kachel** (die Kachel wird dabei abgewählt und der Sender aus dem Player entfernt; erneuter Tipp startet ihn wieder).
-  - **Senderliste**: Einstieg mit drei großen Einträgen „Eigene Sender“, „Sender nach Land sortiert“ und „Sender nach Kategorie sortiert“ (kein Umschalt-Button zwischen Ländern und Kategorien mehr). Schlichtes Suchfeld (**"Suche"**) mit **kontextbezogener Suche** (auf oberster Ebene global, innerhalb einer Kategorie/Region/Bundesland/Eigene Sender ausschließlich dort), `+`-Button für eigene Sender (inkl. modifizierter Datenbank-Sender mit Badge „Modifizierter Sender“), alle Länder von `radio-browser.info` (`/json/countries`, Deutschland mit 16 Bundesländern), **Länderflaggen** über `country_flags`, Navigationslisten ohne Ordner-Icons und mit größeren Zeilen, **Sortiermenü je Liste** (Alphabet A–Z/Z–A, Senderanzahl auf-/absteigend; Länder zusätzlich „Deutschland zuerst“, Eigene Sender zusätzlich „Eigene/Modifizierte zuerst“), Lazy-Loading-Pagination, **robuster Logo-Loader** (HTTPS/HTTP-Wechsel, Domain-Favicon-Fallback über `homepageUrl` und über die Sender-Domain der Stream-URL bei leerem `favicon`, Base64-Unterstützung), **Größen-Check ab 200px** (zu kleine Favicons werden nicht akzeptiert, um unscharfe Hochskalierungen zu vermeiden), **BoxFit.cover** sorgt für konsistente quadratische Darstellung (runde Logos füllen die Fläche aus, kein „drum herum stehen“), Sofort-Wiedergabe beim Antippen. Bundesländer bleiben mangels verfügbarer Flaggen-/Icon-Datenquelle textbasiert.
+  - **Senderliste**: Einstieg mit drei großen Einträgen „Eigene Sender“, „Sender nach Land sortiert“ und „Sender nach Kategorie sortiert“ (kein Umschalt-Button zwischen Ländern und Kategorien mehr). Schlichtes Suchfeld (**"Suche"**) mit **kontextbezogener Suche** (auf oberster Ebene global, innerhalb einer Kategorie/Region/Bundesland/Eigene Sender ausschließlich dort), `+`-Button für eigene Sender (inkl. modifizierter Datenbank-Sender mit Badge „Modifizierter Sender“), alle Länder von `radio-browser.info` (`/json/countries`, Deutschland mit 16 Bundesländern), **Länderflaggen** über `country_flags`, Navigationslisten ohne Ordner-Icons und mit größeren Zeilen, **Sortiermenü je Liste** (Alphabet A–Z/Z–A, Senderanzahl auf-/absteigend; Länder zusätzlich „Deutschland zuerst“, Eigene Sender zusätzlich „Eigene/Modifizierte zuerst“), Lazy-Loading-Pagination, **mehrstufiger Logo-Resolver** (Platten-Cache, radio-browser-Favicon, Website-`og:image`/`apple-touch-icon`/Manifest, ICY-Header, HTTPS/HTTP-Wechsel, Domain-Fallback, Base64-Unterstützung), **Größen-Check ab 160px** (zu kleine Favicons werden übersprungen, um unscharfe Hochskalierungen zu vermeiden), **BoxFit.cover** sorgt für konsistente quadratische Darstellung (runde Logos füllen die Fläche aus, kein „drum herum stehen“), Sofort-Wiedergabe beim Antippen. Bundesländer bleiben mangels verfügbarer Flaggen-/Icon-Datenquelle textbasiert.
   - **Untere Navigationsleiste**: Links „Webradio“ (Dummy-Eintrag ohne Aktion, im aufgeklappten Zustand mit „Band“ darüber) und „Senderliste“, rechts „Setup“ (Einstellungen). Keine Play/Pause/Stop-Buttons mehr. Beschriftungen und Icons sind immer weiß, stehen in einheitlicher, größerer Schrift über den Icons und auf einer gemeinsamen Höhe. Standardmäßig eingeklappt (nur Icons); bei Mausbewegung im Fenster bzw. Touch-Eingaben wächst sie animiert (0,5 s) inklusive Beschriftungen und fährt nach **3 Sekunden Inaktivität** wieder auf die reine Icon-Darstellung zurück.
   - **Einstellungen**: Live-Ambientebeleuchtung (Standard-Presets, eigene Custom-Presets speichern/löschen, Color-Picker mit Hex-Eingabe), **Player-Anzeige**-Konfiguration, Verwaltung **Eigener Sender**, Favoriten-Seitenanzahl sowie vollständiger `.radiomat` Export & Import.
 
 ### 7.1 Logo-Richtlinien & Auflösung
 - **Eigene Sender**: Lokale Bilder werden auf **500x500 px** PNG herunterskaliert und als Base64 gespeichert (Mindestauflösung, keine niedrigen Auflösungen erlaubt).
-- **Favicon-Check**: Bilder unter **200px** Breite/ Höhe werden nicht akzeptiert und zeigen stattdessen das Fallback-Icon an, um unscharfe Hochskalierungen kleiner Favicons zu vermeiden.
+- **Logo-Resolver** (`image_loader_io.dart`): Sucht Logos in dieser Reihenfolge: Platten-/Speicher-Cache → `favicon` von radio-browser → `og:image`/`twitter:image` der Sender-Website → `apple-touch-icon`/Icon-Links → Web-App-Manifest-Icons → übliche Pfade (`/apple-touch-icon.png`, `/favicon.ico`) → `icy-logo`/`icy-url` aus dem Stream-Header. Maximal 8 parallele Logo-Auflösungen und 2 parallele ICY-Prüfungen begrenzen die Netzwerklast.
+- **Progressives Laden**: Das erste brauchbare Logo wird sofort angezeigt; höher aufgelöste Kandidaten ersetzen es anschließend automatisch. Nach 4 Sekunden ohne Ergebnis erscheint zunächst das Fallback-Icon, während die Auflösung im Hintergrund weiterläuft.
+- **Platten-Cache**: Erfolgreiche Logos werden unter dem App-Support-Verzeichnis (`logo_cache/`) mit deterministischem Hash und 30 Tagen TTL gespeichert. Veraltete Bilder werden weiterhin angezeigt, falls das Netzwerk fehlschlägt. Ab 1.200 Dateien werden die ältesten Einträge automatisch entfernt. Fehlversuche werden nicht dauerhaft negativ gecacht, damit später verfügbare Logos erneut gefunden werden.
+- **Base64-Export-Cache** (`LogoCacheService`): Das final aufgelöste Logo wird zusätzlich als Base64 in `logo_cache/station_logos.json` gespeichert (pro `stationUuid`) und beim nächsten Start sofort verwendet. Diese Base64-Einträge landen als `stationLogos` im `.radiomat`-Backup und werden beim Import wiederhergestellt.
+- **Größen-Check**: Bilder unter **160px** Breite/Höhe werden verworfen; der Resolver probiert dann die nächste Quelle, statt sofort auf das Fallback-Icon zu wechseln. Damit werden auch übliche 180px-`apple-touch-icons` akzeptiert.
 - **Konsistente Darstellung**: Alle Logos werden quadratisch mit abgerundeten Ecken (`BorderRadius.circular(8)`) dargestellt, unabhängig davon ob das Original rund oder eckig ist. `BoxFit.cover` sorgt dafür, dass runde Logos die Fläche komplett ausfüllen.
 
 ### 7.2 Eigene Sender überschreiben & Bearbeiten
@@ -190,11 +198,14 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
 - **Modifizierte Sender in „Eigene Sender“**: Überschriebene Datenbank-Sender erscheinen zusätzlich zur Original-Kategorie in der Sammlung „Eigene Sender“ (Senderliste und Setup) und sind dort mit dem Badge **„Modifizierter Sender“** (`Icons.tune_rounded`, Farbe 2) gekennzeichnet. Bearbeiten aktualisiert den Override; Löschen (`Überschreibung entfernen`) stellt den Original-Sender wieder her.
 - **Effective Values**: Immer der aktuell hinterlegte Override wird angezeigt (`effectiveName`, `effectiveLogo`, `effectiveFavicon`).
 
-### 7.3 Kostenlose Web-API für Senderlogos
-Es gibt **keine spezifische kostenlose Radio-Logo-API**. Verfügbare Quellen:
-- **radio-browser.info**: Liefert `favicon` URLs pro Sender (meist kleine 16x16/32x32 px Favicons).
-- **Domain-Favicon-Fallback**: `https://<domain>/favicon.ico` oder `apple-touch-icon.png` (oft 180x180 px).
+### 7.3 Kostenlose Quellen für Senderlogos
+Es gibt **keine globale, kostenlose und vollständige Radio-Logo-Datenbank**. Radiomat kombiniert deshalb mehrere kostenlose Quellen:
+- **radio-browser.info**: Liefert `favicon` URLs pro Sender (oft klein, wird bei <200px verworfen).
+- **Sender-Website**: `og:image`, `twitter:image`, `apple-touch-icon`, Icon-Links und Web-App-Manifest-Icons liefern häufig hochauflösende Logos.
+- **Domain-Favicon-Fallback**: `https://<domain>/favicon.ico`, `/favicon.png`, `/apple-touch-icon.png`.
+- **ICY-Stream-Header**: Sender können `icy-logo` und `icy-url` selbst veröffentlichen (zuletzt probierte Quelle).
 - **Eigene Sender**: Nutzer laden eigene Logos hoch (mindestens 500x500 px empfohlen), die als Base64 in der App gespeichert werden.
+- **Nicht integriert**: RadioDNS/SPI, Radioplayer-APIs und kommerzielle Logo-Dienste (Brandfetch/Logo.dev) erfordern Partnerzugänge, spezielle Senderunterstützung oder Kosten.
 
 ---
 
