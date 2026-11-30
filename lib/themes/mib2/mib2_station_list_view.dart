@@ -739,7 +739,10 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
         ),
       ),
       subtitle: Text(
-        '${customStations.stations.length} gespeichert',
+        customStations.overrides.isEmpty
+            ? '${customStations.stations.length} gespeichert'
+            : '${customStations.stations.length} eigene · '
+                '${customStations.overrides.length} modifiziert',
         style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
       ),
       trailing: Icon(Icons.chevron_right, color: Colors.grey.shade600),
@@ -869,11 +872,17 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     RadioPlayerService player,
     CustomStationsService customStations,
   ) {
+    // Eigene Sender und modifizierte Datenbank-Sender gemeinsam anzeigen.
+    final entries = <(RadioStation, bool)>[
+      for (final station in customStations.stations) (station, false),
+      for (final station in customStations.overrides) (station, true),
+    ];
     final q = _searchQuery.toLowerCase();
     final filtered = q.isEmpty
-        ? customStations.stations
-        : customStations.stations
-            .where((s) => s.name.toLowerCase().contains(q))
+        ? entries
+        : entries
+            .where((entry) =>
+                customStations.effectiveName(entry.$1).toLowerCase().contains(q))
             .toList();
 
     if (filtered.isEmpty) {
@@ -908,20 +917,23 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
         indent: 60,
       ),
       itemBuilder: (context, index) {
-        final station = filtered[index];
+        final (station, isOverride) = filtered[index];
         final isCurrent =
             player.currentStation?.stationUuid == station.stationUuid;
+        final displayName = customStations.effectiveName(station);
         return ListTile(
           leading: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: Mib2StationLogo(
-              faviconUrl: station.favicon,
-              customLogoBase64: station.customLogoBase64,
+              faviconUrl: customStations.effectiveFavicon(station),
+              homepageUrl: station.homepage,
+              streamUrl: station.urlResolved,
+              customLogoBase64: customStations.effectiveLogo(station),
               size: 40,
             ),
           ),
           title: Text(
-            station.name,
+            displayName,
             style: TextStyle(
               color: isCurrent ? ambient.colors.primary : Colors.white,
               fontSize: 15,
@@ -930,11 +942,31 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          subtitle: Text(
-            station.urlResolved,
-            style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          subtitle: Row(
+            children: [
+              if (isOverride) ...[
+                Icon(Icons.tune_rounded,
+                    size: 13, color: ambient.colors.accent),
+                const SizedBox(width: 4),
+                Text(
+                  'Modifizierter Sender',
+                  style: TextStyle(
+                    color: ambient.colors.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  station.urlResolved,
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -943,14 +975,19 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                 icon: const Icon(Icons.edit_outlined,
                     color: Colors.white70, size: 20),
                 tooltip: 'Bearbeiten',
-                onPressed: () => _editCustomStation(station),
+                onPressed: () => isOverride
+                    ? _editStation(station)
+                    : _editCustomStation(station),
               ),
               IconButton(
                 icon: const Icon(Icons.delete_outline,
                     color: Colors.redAccent, size: 20),
-                tooltip: 'Löschen',
-                onPressed: () =>
-                    customStations.removeStation(station.stationUuid),
+                tooltip: isOverride
+                    ? 'Überschreibung entfernen'
+                    : 'Löschen',
+                onPressed: () => isOverride
+                    ? customStations.removeOverride(station.stationUuid)
+                    : customStations.removeStation(station.stationUuid),
               ),
             ],
           ),

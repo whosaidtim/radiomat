@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../../models/ambient_colors.dart';
+import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
@@ -209,6 +210,12 @@ class Mib2SettingsView extends StatelessWidget {
               // Eigene Sender verwalten
               Consumer<CustomStationsService>(
                 builder: (context, customService, _) {
+                  final entries = <(RadioStation, bool)>[
+                    for (final station in customService.stations)
+                      (station, false),
+                    for (final station in customService.overrides)
+                      (station, true),
+                  ];
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -245,7 +252,7 @@ class Mib2SettingsView extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (customService.stations.isEmpty)
+                      if (entries.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Text(
@@ -257,28 +264,54 @@ class Mib2SettingsView extends StatelessWidget {
                           ),
                         )
                       else
-                        ...customService.stations.map((station) {
+                        ...entries.map((entry) {
+                          final (station, isOverride) = entry;
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: Mib2StationLogo(
-                                faviconUrl: station.favicon,
-                                customLogoBase64: station.customLogoBase64,
+                                faviconUrl:
+                                    customService.effectiveFavicon(station),
+                                homepageUrl: station.homepage,
+                                streamUrl: station.urlResolved,
+                                customLogoBase64:
+                                    customService.effectiveLogo(station),
                                 size: 36,
                               ),
                             ),
                             title: Text(
-                              station.name,
+                              customService.effectiveName(station),
                               style: const TextStyle(
                                   color: Colors.white, fontSize: 14),
                             ),
-                            subtitle: Text(
-                              station.urlResolved,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.grey.shade500, fontSize: 11),
+                            subtitle: Row(
+                              children: [
+                                if (isOverride) ...[
+                                  Icon(Icons.tune_rounded,
+                                      size: 12, color: ambient.colors.accent),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Modifizierter Sender',
+                                    style: TextStyle(
+                                      color: ambient.colors.accent,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    station.urlResolved,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: Colors.grey.shade500,
+                                        fontSize: 11),
+                                  ),
+                                ),
+                              ],
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -294,16 +327,27 @@ class Mib2SettingsView extends StatelessWidget {
                                       existing: station,
                                     );
                                     if (updated != null) {
-                                      await customService
-                                          .updateStation(updated);
+                                      if (isOverride) {
+                                        await customService
+                                            .setOverride(updated);
+                                      } else {
+                                        await customService
+                                            .updateStation(updated);
+                                      }
                                     }
                                   },
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline,
                                       color: Colors.redAccent, size: 18),
-                                  onPressed: () => customService
-                                      .removeStation(station.stationUuid),
+                                  tooltip: isOverride
+                                      ? 'Überschreibung entfernen'
+                                      : 'Löschen',
+                                  onPressed: () => isOverride
+                                      ? customService
+                                          .removeOverride(station.stationUuid)
+                                      : customService.removeStation(
+                                          station.stationUuid),
                                 ),
                               ],
                             ),
