@@ -642,67 +642,89 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
           'sich im Player wischen oder mit den Pfeiltasten blättern.',
         ),
         const SizedBox(height: 12),
-        _StaticSurface(
-          accentColor: primary,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Seitenanzahl',
-                  style: TextStyle(
-                    color: _tileInk,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final bool narrow = constraints.maxWidth < 560;
+            final double buttonHeight = narrow ? 54 : 40;
+            final double controlHeight = buttonHeight + 20;
+            return Row(
+              children: [
+                Expanded(
+                  child: _ActionTile(
+                    label: 'Seite entfernen',
+                    icon: Icons.remove_rounded,
+                    accentColor: primary,
+                    stacked: narrow,
+                    height: buttonHeight,
+                    onTap: favorites.pageCount > 1
+                        ? favorites.removeLastPage
+                        : null,
                   ),
                 ),
-              ),
-              Text(
-                '${favorites.pageCount} / ${FavoritesService.maxPages}',
-                style: TextStyle(
-                  color: Colors.black.withAlpha(120),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: narrow ? 68 : 96,
+                  child: _StaticSurface(
+                    accentColor: primary,
+                    padding: EdgeInsets.zero,
+                    child: SizedBox(
+                      height: controlHeight,
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${favorites.pageCount} / '
+                              '${FavoritesService.maxPages}',
+                              style: TextStyle(
+                                color: _tileInk,
+                                fontSize: narrow ? 13 : 16,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              'Seiten',
+                              style: TextStyle(
+                                color: Colors.black.withAlpha(110),
+                                fontSize: narrow ? 9 : 10,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActionTile(
+                    label: 'Seite hinzufügen',
+                    icon: Icons.add_rounded,
+                    accentColor: primary,
+                    stacked: narrow,
+                    height: buttonHeight,
+                    onTap: favorites.pageCount < FavoritesService.maxPages
+                        ? favorites.addPage
+                        : null,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _ActionTile(
-                label: 'Seite entfernen',
-                icon: Icons.remove_rounded,
-                accentColor: primary,
-                onTap: favorites.pageCount > 1
-                    ? favorites.removeLastPage
-                    : null,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _ActionTile(
-                label: 'Alle löschen',
-                icon: Icons.delete_forever_rounded,
-                iconColor: Colors.red.shade700,
-                accentColor: primary,
-                onTap: hasFavorites
-                    ? () => _showClearFavoritesDialog(context, favorites)
-                    : null,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
         _ActionTile(
-          label: 'Seite hinzufügen',
-          icon: Icons.add_rounded,
+          label: 'Alle Favoriten löschen',
+          icon: Icons.delete_forever_rounded,
+          iconColor: Colors.red.shade700,
+          labelColor: Colors.red.shade700,
           accentColor: primary,
-          onTap: favorites.pageCount < FavoritesService.maxPages
-              ? favorites.addPage
+          onTap: hasFavorites
+              ? () => _showClearFavoritesDialog(context, favorites)
               : null,
         ),
       ],
@@ -923,41 +945,33 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     }
   }
 
-  /// Bestätigungsdialog zum Löschen aller Favoriten-Slots auf allen Seiten.
+  /// Bestätigen des Löschens aller Favoriten: bildschirmfüllender, rot
+  /// pulsierender Warnhinweis mit klarer Ja/Nein-Entscheidung.
   Future<void> _showClearFavoritesDialog(
     BuildContext context,
     FavoritesService fav,
   ) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showGeneralDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF222222),
-        title: const Text(
-          'Alle Favoriten löschen',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          'Wirklich alle gespeicherten Favoriten auf allen Seiten löschen?\nDies lässt sich nicht rückgängig machen.',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Abbrechen'),
+      barrierDismissible: true,
+      barrierLabel: 'Abbrechen',
+      barrierColor: Colors.black.withAlpha(170),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) =>
+          const _ClearFavoritesConfirmDialog(),
+      transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.97, end: 1).animate(curved),
+            child: child,
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Löschen',
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
     if (confirm == true && context.mounted) {
       await fav.clearAllFavorites();
@@ -973,11 +987,168 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
   }
 }
 
+/// Bildschirmfüllender, rot pulsierender Bestätigungsdialog für das Löschen
+/// aller Favoriten. Liefert `true` für „Ja, ich bin sicher!“.
+class _ClearFavoritesConfirmDialog extends StatefulWidget {
+  const _ClearFavoritesConfirmDialog();
+
+  @override
+  State<_ClearFavoritesConfirmDialog> createState() =>
+      _ClearFavoritesConfirmDialogState();
+}
+
+class _ClearFavoritesConfirmDialogState
+    extends State<_ClearFavoritesConfirmDialog>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Widget _buildButton({
+    required String label,
+    required Color background,
+    required Color foreground,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: background,
+          foregroundColor: foreground,
+          minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: _tileRadius),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        child: Text(label, textAlign: TextAlign.center),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) {
+        final double value = reduceMotion
+            ? 0.45
+            : Curves.easeInOut.transform(_pulse.value);
+        final Color background = Color.lerp(
+          const Color(0xFF1C0505),
+          const Color(0xFFA51212),
+          value,
+        )!;
+
+        return SizedBox.expand(
+          child: Material(
+            color: background,
+            child: SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          color: Colors.white,
+                          size: 56,
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Bist du sicher?',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Alle gespeicherten Favoriten auf allen Seiten werden '
+                          'gelöscht. Das lässt sich nicht rückgängig machen.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 14,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final Widget confirmButton = _buildButton(
+                              label: 'Ja, ich bin sicher!',
+                              background: const Color(0xFFD32F2F),
+                              foreground: Colors.white,
+                              onPressed: () => Navigator.pop(context, true),
+                            );
+                            final Widget cancelButton = _buildButton(
+                              label: 'Nein, abbrechen!',
+                              background: const Color(0xFFE6E6E6),
+                              foreground: Colors.black87,
+                              onPressed: () => Navigator.pop(context, false),
+                            );
+
+                            if (constraints.maxWidth < 430) {
+                              return Column(
+                                children: [
+                                  confirmButton,
+                                  const SizedBox(height: 10),
+                                  cancelButton,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: confirmButton),
+                                const SizedBox(width: 12),
+                                Expanded(child: cancelButton),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 // -----------------------------------------------------------------------------
 // Wiederverwendbare Bausteine
 // -----------------------------------------------------------------------------
 
-/// Eckige, weiße Bedienfläche mit Hover-, Druck- und Klick-Animation
+/// Helle Bedienfläche mit Hover-, Druck- und Klick-Animation
 /// (kurzes Einsinken, Farb-Flash und Akzentlinie am unteren Rand).
 class _PressableSurface extends StatefulWidget {
   final Widget child;
@@ -1597,17 +1768,21 @@ class _ActionTile extends StatelessWidget {
   final String label;
   final IconData? icon;
   final Color? iconColor;
+  final Color? labelColor;
   final VoidCallback? onTap;
   final Color accentColor;
   final double height;
+  final bool stacked;
 
   const _ActionTile({
     required this.label,
     required this.accentColor,
     this.icon,
     this.iconColor,
+    this.labelColor,
     this.onTap,
     this.height = 40,
+    this.stacked = false,
   });
 
   @override
@@ -1617,27 +1792,50 @@ class _ActionTile extends StatelessWidget {
       accentColor: accentColor,
       child: SizedBox(
         height: height,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 20, color: iconColor ?? _tileInk),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _tileInk,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+        child: stacked
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null)
+                    Icon(icon, size: 19, color: iconColor ?? _tileInk),
+                  if (icon != null) const SizedBox(height: 4),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: labelColor ?? _tileInk,
+                        fontSize: 11,
+                        height: 1.15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 20, color: iconColor ?? _tileInk),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: labelColor ?? _tileInk,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

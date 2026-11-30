@@ -119,7 +119,7 @@ Zurück-Pfeil zur Übersicht bzw. zum Player.
 - **Farben** – Ambientebeleuchtung, Presets und Color-Picker
 - **Anzeigereihenfolge** – die drei Zeilen der Player-Anzeige
 - **Eigene Sender** – anlegen, bearbeiten, löschen
-- **Favoriten-Seiten** – Seiten hinzufügen/entfernen und alle Favoriten löschen
+- **Favoriten-Seiten** – Seitenanzahl mit `−` / `+`, Anzeige `x / 18` und „Alle Favoriten löschen“ mit rot pulsierender Sicherheitsabfrage
 - **Backup** – Export und Import der kompletten Konfiguration
 
 ### ➕ Eigene Sender & Überschreibungen
@@ -160,6 +160,7 @@ wieder her. Das Format ist abwärtskompatibel zu den früheren Schema-Versionen.
 | Einstellungen öffnen | „Setup“ in der unteren Leiste |
 | Sender bearbeiten | Stift-Symbol in der Senderliste |
 | Logo ersetzen | „Online suchen“ oder lokales Bild im Bearbeiten-Dialog |
+| Alle Favoriten löschen | Setup › Favoriten-Seiten › rote Sicherheitsabfrage bestätigen |
 
 ---
 
