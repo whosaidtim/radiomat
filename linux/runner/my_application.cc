@@ -29,8 +29,8 @@ static void my_application_activate(GApplication* application) {
   // Mindestfenstergröße, damit das Layout (Header, 6 Favoriten-Kacheln,
   // untere Navigationsleiste) nicht überläuft.
   GdkGeometry size_hints;
-  size_hints.min_width = 1920;
-  size_hints.min_height = 1080;
+  size_hints.min_width = 800;
+  size_hints.min_height = 600;
   gtk_window_set_geometry_hints(window, nullptr, &size_hints,
                                 GDK_HINT_MIN_SIZE);
 
