@@ -124,7 +124,7 @@ class ExportImportService {
     await favoritesService.importPages(data.favoritesPages);
     if (customStationsService != null) {
       await customStationsService.importStations(data.customStations);
-      customStationsService.importOverrides(data.stationOverrides);
+      await customStationsService.importOverrides(data.stationOverrides);
     }
     if (settingsService != null &&
         data.settings['displayConfig'] is Map<String, dynamic>) {

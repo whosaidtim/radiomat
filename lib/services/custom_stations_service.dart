@@ -19,6 +19,9 @@ class CustomStationsService extends ChangeNotifier {
 
   Map<String, RadioStation> _overrides = {};
 
+  /// Alle gespeicherten Sender-Überschreibungen (für Export/Backup).
+  List<RadioStation> get overrides => List.unmodifiable(_overrides.values);
+
   CustomStationsService() {
     _load();
   }

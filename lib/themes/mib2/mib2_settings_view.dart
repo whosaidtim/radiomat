@@ -475,6 +475,7 @@ class Mib2SettingsView extends StatelessWidget {
       customPresets: ambient.customPresets,
       favoritesPages: favorites.pages,
       customStations: customStations.stations,
+      stationOverrides: customStations.overrides,
       settings: {'displayConfig': settings.displayConfig.toJson()},
     );
     if (context.mounted) {
