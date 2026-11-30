@@ -44,6 +44,37 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 
 ---
 
+## 📸 Einblicke
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshot-countries.png" alt="Senderliste nach Land mit Flaggen" width="100%">
+    </td>
+    <td width="50%">
+      <img src="docs/screenshot-custom-stations.png" alt="Eigene und modifizierte Sender" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Senderliste nach Land – mit Flaggen und Suche</sub></td>
+    <td align="center"><sub>Eigene und modifizierte Sender inklusive Bearbeiten</sub></td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshot-settings-colors.png" alt="Setup: Farben und Presets" width="100%">
+    </td>
+    <td width="50%">
+      <img src="docs/screenshot-confirm-delete.png" alt="Sicherheitsabfrage beim Löschen aller Favoriten" width="100%">
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Setup › Farben mit Presets und Color-Picker</sub></td>
+    <td align="center"><sub>Sicherheitsabfrage vor dem Löschen aller Favoriten</sub></td>
+  </tr>
+</table>
+
+---
+
 ## ✨ Funktionen
 
 ### 🎛️ Fahrzeug-Cockpit & Player

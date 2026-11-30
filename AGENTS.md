@@ -21,7 +21,8 @@ radiomat/
 ├── AGENTS.md                           # Verbindliche Architektur- und Agenten-Dokumentation
 ├── README.md                           # Projektvorstellung, Funktionsübersicht und Screenshot
 ├── docs/
-│   └── screenshot.png                  # Screenshot der Player-Ansicht für die README
+│   ├── screenshot.png                  # Hero-Screenshot der Player-Ansicht
+│   └── screenshot-*.png                # Weitere Screenshots für die README-Galerie
 ├── assets/
 │   └── app-icon.png                    # Globale App-Icon-Vorlage (1254×1254 px)
 ├── analysis_options.yaml               # Linter-Konfiguration (flutter_lints)
