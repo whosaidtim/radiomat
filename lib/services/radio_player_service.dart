@@ -126,6 +126,8 @@ class RadioPlayerService extends ChangeNotifier {
     await _icySub?.cancel();
     _icySub = null;
     await _player.stop();
+    _currentStation = null;
+    _errorMessage = null;
     _isPlaying = false;
     _isBuffering = false;
     _artist = null;

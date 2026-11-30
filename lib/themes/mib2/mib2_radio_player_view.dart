@@ -17,11 +17,13 @@ import '../mib2/mib2_bottom_bar.dart';
 class Mib2RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenStationList;
   final VoidCallback? onOpenSettings;
+  final bool bottomBarExpanded;
 
   const Mib2RadioPlayerView({
     super.key,
     this.onOpenStationList,
     this.onOpenSettings,
+    this.bottomBarExpanded = false,
   });
 
   @override
@@ -456,7 +458,18 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                   onSlotTap: (slotIndex) {
                     final slot = favorites.pages[pageIdx].slots[slotIndex];
                     if (slot.isNotEmpty) {
-                      player.playStation(slot.station!);
+                      final station = slot.station!;
+                      final isCurrent = player.currentStation?.stationUuid ==
+                          station.stationUuid;
+                      // Erneutes Tippen auf die aktive Kachel stoppt die
+                      // Wiedergabe; nach dem Stop startet ein weiterer Tipp
+                      // den Sender wieder.
+                      if (isCurrent &&
+                          (player.isPlaying || player.isBuffering)) {
+                        player.stop();
+                      } else {
+                        player.playStation(station);
+                      }
                     } else {
                       widget.onOpenStationList?.call();
                     }
@@ -496,6 +509,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
 
         // Untere Navigationsleiste
         Mib2BottomBar(
+          expanded: widget.bottomBarExpanded,
           onStationListTap: widget.onOpenStationList,
           onSettingsTap: widget.onOpenSettings,
         ),

@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../services/ambient_provider.dart';
-import '../../services/radio_player_service.dart';
+
+const Duration _labelAnimationDuration = Duration(milliseconds: 450);
 
 /// Untere Navigationsleiste im MIB2-Stil mit dynamischer Vollbild-Skalierung.
+///
+/// Die Leiste ist eingeklappt (nur Icons) und wächst animiert, sobald
+/// [expanded] aktiviert wird. Dann werden zusätzlich die Beschriftungen
+/// eingeblendet.
 class Mib2BottomBar extends StatelessWidget {
+  final bool expanded;
   final VoidCallback? onStationListTap;
   final VoidCallback? onSettingsTap;
 
   const Mib2BottomBar({
     super.key,
+    this.expanded = false,
     this.onStationListTap,
     this.onSettingsTap,
   });
@@ -17,22 +24,27 @@ class Mib2BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
-    final player = context.watch<RadioPlayerService>();
     final media = MediaQuery.of(context);
     final size = media.size;
     // Die untere Navigationsleiste darf nicht in die System-Navigationsleiste
     // (padding.bottom) oder die Tastatur (viewInsets.bottom) hineinragen.
     final bottomInsets = media.padding.bottom + media.viewInsets.bottom;
-    final barHeight =
+    final expandedHeight =
         ((size.height - bottomInsets) * 0.105).clamp(58.0, 92.0);
+    final collapsedHeight = (expandedHeight * 0.70).clamp(44.0, 64.0);
     final horizontalPadding = (size.width * 0.025).clamp(12.0, 44.0);
-    final iconSize = (barHeight * 0.37).clamp(22.0, 34.0);
-    final labelSize = (barHeight * 0.17).clamp(10.0, 14.0);
+    final buttonPadding = (size.width * 0.012).clamp(4.0, 10.0);
+    final gap = (size.width * 0.008).clamp(4.0, 12.0);
+    final iconSize = (expandedHeight * 0.37).clamp(22.0, 34.0);
+    final labelSize = (expandedHeight * 0.20).clamp(12.0, 17.0);
     final primary = ambient.colors.primary;
     final accent = ambient.colors.accent;
 
-    return Container(
-      height: barHeight,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeInOutCubic,
+      height: expanded ? expandedHeight : collapsedHeight,
+      clipBehavior: Clip.hardEdge,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       decoration: BoxDecoration(
         color: const Color(0xFF111111),
@@ -45,111 +57,107 @@ class Mib2BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'DAB+',
-                style: TextStyle(
-                  color: primary,
-                  fontSize: (barHeight * 0.25).clamp(14.0, 20.0),
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              if (player.hasActiveStation) ...[
-                SizedBox(width: (size.width * 0.01).clamp(8.0, 16.0)),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: (player.isBuffering
-                            ? accent
-                            : player.isPlaying
-                                ? primary
-                                : Colors.grey.shade700)
-                        .withAlpha(45),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: player.isBuffering
-                          ? accent
-                          : player.isPlaying
-                              ? primary
-                              : Colors.grey.shade700,
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    player.isBuffering
-                        ? 'PUFFERT'
-                        : player.isPlaying
-                            ? 'LIVE'
-                            : 'PAUSE',
-                    style: TextStyle(
-                      color: player.isBuffering
-                          ? accent
-                          : player.isPlaying
-                              ? primary
-                              : Colors.grey.shade400,
-                      fontSize: (barHeight * 0.16).clamp(10.0, 13.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          // Left-aligned: Band/Webradio (Dummy) und Senderliste
+          _BandIndicator(
+            expanded: expanded,
+            primary: primary,
+            accent: accent,
+            labelSize: labelSize,
+            iconSize: iconSize,
+            horizontalPadding: buttonPadding,
           ),
-          const Spacer(),
-          if (player.hasActiveStation) ...[
-            if (player.isBuffering)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: SizedBox(
-                  width: iconSize * 0.8,
-                  height: iconSize * 0.8,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: accent,
-                  ),
-                ),
-              ),
-            _BottomBarButton(
-              icon: player.isPlaying
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded,
-              label: player.isPlaying ? 'Pause' : 'Play',
-              color: primary,
-              iconSize: iconSize,
-              labelSize: labelSize,
-              onTap: player.togglePlayPause,
-            ),
-            SizedBox(width: (size.width * 0.012).clamp(6.0, 18.0)),
-            _BottomBarButton(
-              icon: Icons.stop_rounded,
-              label: 'Stop',
-              color: Colors.grey.shade400,
-              iconSize: iconSize,
-              labelSize: labelSize,
-              onTap: player.stop,
-            ),
-            const Spacer(),
-          ],
+          SizedBox(width: gap),
           _BottomBarButton(
             icon: Icons.list_rounded,
             label: 'Senderliste',
             color: primary,
             iconSize: iconSize,
             labelSize: labelSize,
+            horizontalPadding: buttonPadding,
+            showLabel: expanded,
             onTap: onStationListTap,
           ),
-          SizedBox(width: (size.width * 0.016).clamp(10.0, 24.0)),
+          const Spacer(),
+
+          // Right-aligned: Setup
           _BottomBarButton(
             icon: Icons.settings_rounded,
             label: 'Setup',
             color: primary,
             iconSize: iconSize,
             labelSize: labelSize,
+            horizontalPadding: buttonPadding,
+            showLabel: expanded,
             onTap: onSettingsTap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BandIndicator extends StatelessWidget {
+  final bool expanded;
+  final Color primary;
+  final Color accent;
+  final double labelSize;
+  final double iconSize;
+  final double horizontalPadding;
+
+  const _BandIndicator({
+    required this.expanded,
+    required this.primary,
+    required this.accent,
+    required this.labelSize,
+    required this.iconSize,
+    required this.horizontalPadding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 2,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          AnimatedSize(
+            duration: _labelAnimationDuration,
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: expanded
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      'Band',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: labelSize,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: 0, height: 0),
+          ),
+          SizedBox(
+            height: iconSize,
+            child: Center(
+              child: Text(
+                'Webradio',
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: primary,
+                  fontSize: labelSize,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -163,6 +171,8 @@ class _BottomBarButton extends StatelessWidget {
   final Color color;
   final double iconSize;
   final double labelSize;
+  final double horizontalPadding;
+  final bool showLabel;
   final VoidCallback? onTap;
 
   const _BottomBarButton({
@@ -171,6 +181,8 @@ class _BottomBarButton extends StatelessWidget {
     required this.color,
     required this.iconSize,
     required this.labelSize,
+    required this.horizontalPadding,
+    required this.showLabel,
     this.onTap,
   });
 
@@ -180,23 +192,35 @@ class _BottomBarButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: 2,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            AnimatedSize(
+              duration: _labelAnimationDuration,
+              curve: Curves.easeInOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: showLabel
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: labelSize,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    )
+                  : const SizedBox(width: 0, height: 0),
+            ),
             Icon(icon, color: color, size: iconSize),
-            if (label.isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: labelSize,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
           ],
         ),
       ),

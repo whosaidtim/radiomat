@@ -130,46 +130,50 @@ class _FavoriteSlotTile extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+            SizedBox(
               width: tileSize,
               height: tileSize,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: borderColor,
-                  width: (isActive || isFlashing) ? 3.0 : 1.0,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: borderColor,
+                    width: (isActive || isFlashing) ? 3.0 : 1.0,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                  color: isFlashing
+                      ? primaryColor.withAlpha(70)
+                      : const Color(0xFF2A2A2A),
+                  boxShadow: (isActive || isFlashing)
+                      ? [
+                          BoxShadow(
+                            color: primaryColor.withAlpha(95),
+                            blurRadius: 12,
+                          ),
+                        ]
+                      : null,
                 ),
-                borderRadius: BorderRadius.circular(8),
-                color: isFlashing
-                    ? primaryColor.withAlpha(70)
-                    : const Color(0xFF2A2A2A),
-                boxShadow: (isActive || isFlashing)
-                    ? [
-                        BoxShadow(
-                          color: primaryColor.withAlpha(95),
-                          blurRadius: 12,
+                child: slot.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Mib2StationLogo(
+                          faviconUrl:
+                              customStations.effectiveFavicon(slot.station!),
+                          homepageUrl: slot.station!.homepage,
+                          streamUrl: slot.station!.urlResolved,
+                          customLogoBase64:
+                              customStations.effectiveLogo(slot.station!),
+                          size: tileSize,
                         ),
-                      ]
-                    : null,
+                      )
+                    : Center(
+                        child: Icon(
+                          Icons.add_rounded,
+                          color: Colors.grey.shade700,
+                          size: tileSize * 0.36,
+                        ),
+                      ),
               ),
-              child: slot.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Mib2StationLogo(
-                        faviconUrl: customStations.effectiveFavicon(slot.station!),
-                        homepageUrl: slot.station!.homepage,
-                        streamUrl: slot.station!.urlResolved,
-                        customLogoBase64: customStations.effectiveLogo(slot.station!),
-                        size: tileSize,
-                      ),
-                    )
-                  : Center(
-                      child: Icon(
-                        Icons.add_rounded,
-                        color: Colors.grey.shade700,
-                        size: tileSize * 0.36,
-                      ),
-                    ),
             ),
             SizedBox(height: (tileSize * 0.06).clamp(4.0, 10.0)),
             Text(

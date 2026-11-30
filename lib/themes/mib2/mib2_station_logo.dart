@@ -47,6 +47,7 @@ class Mib2StationLogo extends StatefulWidget {
 
 class _Mib2StationLogoState extends State<Mib2StationLogo> {
   Uint8List? _bytes;
+  Uint8List? _customLogoBytes;
   bool _loading = false;
   bool _failed = false;
 
@@ -71,6 +72,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   @override
   void initState() {
     super.initState();
+    _decodeCustomLogo();
     _loadIfNeeded();
   }
 
@@ -82,9 +84,25 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
         oldWidget.streamUrl != widget.streamUrl ||
         oldWidget.customLogoBase64 != widget.customLogoBase64 ||
         oldWidget.borderRadius != widget.borderRadius) {
+      _decodeCustomLogo();
       _bytes = null;
       _failed = false;
       _loadIfNeeded();
+    }
+  }
+
+  /// Dekodiert das Base64-Logo nur einmal pro Änderung. Ein erneutes
+  /// Dekodieren bei jedem Build (z. B. während der Leisten-Animation) würde
+  /// neue Bytes-Instanzen erzeugen und das Logo sichtbar neu laden/flackern.
+  void _decodeCustomLogo() {
+    if (widget.customLogoBase64.isEmpty) {
+      _customLogoBytes = null;
+      return;
+    }
+    try {
+      _customLogoBytes = base64Decode(widget.customLogoBase64);
+    } catch (_) {
+      _customLogoBytes = null;
     }
   }
 
@@ -146,18 +164,16 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
   @override
   Widget build(BuildContext context) {
     // 1. Eingebettetes Base64-Logo (eigene Sender)
-    if (widget.customLogoBase64.isNotEmpty) {
-      try {
-        final decoded = base64Decode(widget.customLogoBase64);
-        return _buildLogoImage(
-          Image.memory(
-            decoded,
-            width: widget.size,
-            height: widget.size,
-            fit: BoxFit.cover,
-          ),
-        );
-      } catch (_) {}
+    if (_customLogoBytes != null) {
+      return _buildLogoImage(
+        Image.memory(
+          _customLogoBytes!,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+        ),
+      );
     }
 
     final url = widget.faviconUrl.trim();
@@ -177,6 +193,7 @@ class _Mib2StationLogoState extends State<Mib2StationLogo> {
           width: widget.size,
           height: widget.size,
           fit: BoxFit.cover,
+          gaplessPlayback: true,
         ),
       );
     }
