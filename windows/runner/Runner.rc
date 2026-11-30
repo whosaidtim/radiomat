@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "de.whosaidtim" "\0"
-            VALUE "FileDescription", "radiomat" "\0"
+            VALUE "FileDescription", "Radiomat" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "radiomat" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 de.whosaidtim. All rights reserved." "\0"
             VALUE "OriginalFilename", "radiomat.exe" "\0"
-            VALUE "ProductName", "radiomat" "\0"
+            VALUE "ProductName", "Radiomat" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

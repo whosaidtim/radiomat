@@ -126,3 +126,13 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Desktop-Integration: .desktop-Datei und App-Icon werden bei einer
+# Installation (z. B. mit CMAKE_INSTALL_PREFIX=/usr) mitinstalliert.
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/de.whosaidtim.radiomat.desktop"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications"
+  COMPONENT Runtime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/radiomat-512.png"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/512x512/apps"
+  RENAME "de.whosaidtim.radiomat.png"
+  COMPONENT Runtime)

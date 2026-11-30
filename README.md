@@ -235,6 +235,21 @@ Verbindliche Architektur- und Stilhinweise für die Weiterentwicklung stehen in
 [`AGENTS.md`](AGENTS.md): unter anderem deutsche Commit-Nachrichten, plattformübergreifende
 Kompatibilität und keine hartcodierten Akzentfarben in Themes.
 
+Das App-Icon wird aus `assets/app-icon.png` erzeugt. Nach einem Austausch der Vorlage genügt:
+
+```bash
+dart run flutter_launcher_icons
+convert assets/app-icon.png -resize 512x512 linux/radiomat-512.png
+```
+
+Unter Linux lässt sich die Desktop-Verknüpfung samt Icon und korrektem Namen für den
+aktuellen Benutzer installieren:
+
+```bash
+flutter build linux --release
+./linux/install_desktop_entry.sh
+```
+
 ---
 
 ## 📝 Hinweise

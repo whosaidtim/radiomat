@@ -22,6 +22,8 @@ radiomat/
 ├── README.md                           # Projektvorstellung, Funktionsübersicht und Screenshot
 ├── docs/
 │   └── screenshot.png                  # Screenshot der Player-Ansicht für die README
+├── assets/
+│   └── app-icon.png                    # Globale App-Icon-Vorlage (1254×1254 px)
 ├── analysis_options.yaml               # Linter-Konfiguration (flutter_lints)
 ├── pubspec.yaml                        # Abhängigkeiten (provider, http, media_kit, shared_preferences, file_picker, country_flags, path_provider, etc.)
 ├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission)
@@ -218,3 +220,7 @@ Es gibt **keine globale, kostenlose und vollständige Radio-Logo-Datenbank**. Ra
 
 - **Web-Support**: Entfernt. Alle `kIsWeb`-Bedingungen, `cached_network_image` und Web-Stubs (`image_loader_stub.dart`, `file_writer_stub.dart`) wurden entfernt. Die App läuft nur auf Android, Linux und Windows.
 - **`dart:io`**: Nur in plattform-spezifischen Implementierungen (`file_writer_io.dart`, `image_loader_io.dart`) verwendet, nie in gemeinsamem UI-Code.
+- **App-Icon**: `assets/app-icon.png` ist die zentrale Vorlage. `flutter_launcher_icons` (Dev-Dependency, Konfiguration in `pubspec.yaml`) erzeugt daraus die Android-Icons inklusive adaptivem Icon und das Windows-`.ico`. Unter Linux setzt `linux/runner/my_application.cc` das Fenstersymbol aus dem gebündelten Asset (`data/flutter_assets/assets/app-icon.png`).
+- **Linux-Desktop-Verknüpfung**: `linux/install_desktop_entry.sh` installiert eine `.desktop`-Datei mit dem Namen **Radiomat** und ein 512-px-Icon (`linux/radiomat-512.png`) unter `~/.local/share/applications` bzw. `~/.local/share/icons/hicolor`. Systemweite Installationen erhalten beides über `linux/CMakeLists.txt` nach `share/applications` und `share/icons/hicolor`. Die App-ID lautet `de.whosaidtim.radiomat` und muss zur `.desktop`-Datei passen.
+- **Anzeigename**: Überall **Radiomat** mit großem R – Android-Label, Linux-Fenstertitel/-App-Name und Windows-Dateieigenschaften.
+- **Icon neu generieren**: Nach dem Austauschen von `assets/app-icon.png` genügt `dart run flutter_launcher_icons`; das Linux-Icon wird anschließend mit `convert assets/app-icon.png -resize 512x512 linux/radiomat-512.png` neu erzeugt.
