@@ -99,7 +99,8 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
   eine Linie, die mittig in beide Richtungen wächst. Der Typ bestimmt Icon und Farbe:
   Haken in Hellgrün (Erfolg), Info in Weiß, Ausrufezeichen in Gelb (Warnung) oder Rot
   (Fehler/Stream-Abbruch). Bis zu drei Meldungen werden gleichzeitig untereinander
-  gestapelt – die neueste immer ganz oben.
+  gestapelt – die neueste immer ganz oben. In Senderliste und Setup beginnen sie
+  unterhalb der Kopfzeile, damit Titel und Zurück-Pfeil sichtbar bleiben.
 
 ### 🎨 Cockpit-Themes
 
@@ -113,8 +114,10 @@ Einstellungen nutzen:
   Unten liegen zwei gleich gestaltete, 9 px abgerundete Knöpfe **Senderliste** und
   **Setup** ohne Icons, dazwischen die Beschriftung **Webradio**. Die Seiten wechseln
   per Wischen oder über die Pagination-Punkte am unteren Rand.
-- **Umschalten** im Setup unter **Darstellung › Theme**. Die Auswahl wird gespeichert und
-  wandert ins `.radiomat`-Backup.
+- **Umschalten** im Setup unter **Darstellung › Theme**: Jedes Theme erscheint als große,
+  abgerundete Kachel mit zentriertem Namen, Beschreibung und einem Screenshot der
+  Player-Ansicht. Erst bei voller Einstellungsbreite stehen die Themes nebeneinander,
+  davor in voller Breite untereinander. Die Auswahl wird gespeichert und wandert ins `.radiomat`-Backup.
 - Die drei Anzeigezeilen (Hauptzeile, Unterzeile 1, Unterzeile 2) gelten in beiden Themes
   und werden weiterhin unter **Anzeigereihenfolge** belegt.
 

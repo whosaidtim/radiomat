@@ -84,6 +84,10 @@ void main() {
 
     // Erst das Antippen öffnet die eigentliche Seite.
     expect(find.text('Ambientebeleuchtung'), findsNothing);
+    await openCategory(tester, 'Theme');
+    expect(find.text('Cockpit-Theme'), findsOneWidget);
+    await backToCategories(tester);
+
     await openCategory(tester, 'Farben');
     expect(find.text('Ambientebeleuchtung'), findsOneWidget);
 
@@ -177,6 +181,10 @@ void main() {
     expect(find.text('Player-Anzeige'), findsOneWidget);
     await backToCategories(tester);
 
+    await openCategory(tester, 'Theme');
+    expect(find.text('Cockpit-Theme'), findsOneWidget);
+    await backToCategories(tester);
+
     await openCategory(tester, 'Farben');
     expect(find.text('Ambientebeleuchtung'), findsOneWidget);
   });
@@ -197,6 +205,56 @@ void main() {
     settings.dispose();
   });
 
+  testWidgets('Themes bleiben vor der vollen Breite untereinander', (
+    tester,
+  ) async {
+    await pumpSettings(tester, const Size(1100, 900));
+    await tester.tap(find.text('Theme').first);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final images = find.byType(Image);
+    expect(images, findsNWidgets(2));
+    final first = tester.getTopLeft(images.at(0));
+    final second = tester.getTopLeft(images.at(1));
+    expect(first.dx, closeTo(second.dx, 1));
+    expect(second.dy, greaterThan(first.dy + 100));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Themes stehen auf breiten Fenstern nebeneinander', (
+    tester,
+  ) async {
+    await pumpSettings(tester, const Size(1440, 900));
+    await tester.tap(find.text('Theme').first);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final images = find.byType(Image);
+    expect(images, findsNWidgets(2));
+    final first = tester.getTopLeft(images.at(0));
+    final second = tester.getTopLeft(images.at(1));
+    expect(second.dx, greaterThan(first.dx + 100));
+    expect((first.dy - second.dy).abs(), lessThan(80));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Themes stehen auf schmalen Fenstern in voller Breite', (
+    tester,
+  ) async {
+    await pumpSettings(tester, const Size(360, 640));
+    await openCategory(tester, 'Theme');
+
+    final images = find.byType(Image);
+    expect(images, findsNWidgets(2));
+    final first = tester.getTopLeft(images.at(0));
+    final second = tester.getTopLeft(images.at(1));
+    expect(first.dx, closeTo(second.dx, 1));
+    expect(second.dy, greaterThan(first.dy + 100));
+    // Die Kachel ist so breit wie die übrigen Einstellungsflächen
+    // (Fensterbreite minus Seitenabstand).
+    expect(tester.getSize(images.first).width, closeTo(336, 1));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Theme lässt sich im Setup auf RNS 315 umschalten', (
     tester,
   ) async {
@@ -207,6 +265,14 @@ void main() {
     expect(find.text('Cockpit-Theme'), findsOneWidget);
     expect(find.text('Discover Media / MIB 2'), findsOneWidget);
     expect(find.text('RNS 315 / RCD 315'), findsOneWidget);
+
+    // Beide Theme-Kacheln zeigen ihren Screenshot.
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(images, hasLength(2));
+    expect(
+      images.map((image) => (image.image as AssetImage).assetName).toList(),
+      containsAll(<String>['assets/theme-mib2.png', 'assets/theme-rns315.png']),
+    );
 
     await tester.tap(find.text('RNS 315 / RCD 315'));
     await tester.pump(const Duration(milliseconds: 400));

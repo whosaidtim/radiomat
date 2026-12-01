@@ -29,4 +29,7 @@ abstract class RadiomatTheme {
 
   /// Optionale Schriftfamilie.
   String? get fontFamily;
+
+  /// Optionaler Screenshot für die Theme-Auswahl im Setup.
+  String? get previewAssetPath => null;
 }

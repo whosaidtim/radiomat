@@ -20,6 +20,13 @@ import 'mib2_station_logo.dart';
 /// (#1A1A1A), ohne Farbstich und ohne Rundung.
 const Color _settingsBackground = Color(0xFF1A1A1A);
 const Color _tileBase = Color(0xFF262626);
+
+/// Maximale Breite des Einstellungsinhalts auf breiten Fenstern.
+const double _settingsMaxWidth = 980;
+
+/// Ab dieser Inhaltsbreite ist die volle Breite der übrigen
+/// Einstellungsseiten erreicht (980 px minus 2 × 16 px Seitenrand).
+const double _settingsFullContentWidth = _settingsMaxWidth - 32;
 const Color _tileInk = Color(0xFFEDEDED);
 const Color _tileInkSoft = Color(0xFFB4B4B4);
 const BorderRadius _tileRadius = BorderRadius.all(Radius.circular(9));
@@ -143,7 +150,7 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 980),
+            constraints: const BoxConstraints(maxWidth: _settingsMaxWidth),
             child: _buildCurrentPage(
               context,
               ambient,
@@ -442,36 +449,68 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     SettingsService settings,
   ) {
     final themes = ThemeRegistry.all;
-    return ListView(
-      padding: _pagePadding(context),
-      children: [
-        _SectionTitle('Cockpit-Theme', accentColor: ambient.colors.primary),
-        const SizedBox(height: 6),
-        const _Caption(
-          'Wähle die Oberfläche für den Player. Senderliste, Setup und deine '
-          'Favoriten bleiben beim Wechsel erhalten.',
-        ),
-        const SizedBox(height: 12),
-        for (final theme in themes) ...[
-          _ThemeTile(
-            theme: theme,
-            isActive: theme.id == settings.activeThemeId,
-            accentColor: ambient.colors.primary,
-            onTap: () async {
-              if (theme.id == settings.activeThemeId) return;
-              await settings.setActiveTheme(theme.id);
-              if (context.mounted) {
-                context.read<NotificationService>().show(
-                  'Theme gewechselt',
-                  detail: '„${theme.displayName}“',
-                  type: RadiomatNotificationType.success,
-                );
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final padding = _pagePadding(context);
+        final availableWidth = constraints.maxWidth - padding.horizontal;
+        // Erst wenn der Inhaltsbereich die volle Breite der übrigen
+        // Einstellungsseiten erreicht hat, stehen die Themes nebeneinander.
+        final sideBySide = availableWidth >= _settingsFullContentWidth - 8;
+
+        final tiles = <Widget>[
+          for (final theme in themes)
+            _ThemeTile(
+              theme: theme,
+              isActive: theme.id == settings.activeThemeId,
+              accentColor: ambient.colors.primary,
+              onTap: () async {
+                if (theme.id == settings.activeThemeId) return;
+                await settings.setActiveTheme(theme.id);
+                if (context.mounted) {
+                  context.read<NotificationService>().show(
+                    'Theme gewechselt',
+                    detail: '„${theme.displayName}“',
+                    type: RadiomatNotificationType.success,
+                  );
+                }
+              },
+            ),
+        ];
+
+        return ListView(
+          padding: padding,
+          children: [
+            _SectionTitle('Cockpit-Theme', accentColor: ambient.colors.primary),
+            const SizedBox(height: 6),
+            const _Caption(
+              'Wähle die Oberfläche für den Player. Senderliste, Setup und deine '
+              'Favoriten bleiben beim Wechsel erhalten.',
+            ),
+            const SizedBox(height: 12),
+            if (sideBySide)
+              for (var index = 0; index < tiles.length; index += 2) ...[
+                if (index > 0) const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: tiles[index]),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: index + 1 < tiles.length
+                          ? tiles[index + 1]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ]
+            else
+              for (var index = 0; index < tiles.length; index++) ...[
+                if (index > 0) const SizedBox(height: 8),
+                tiles[index],
+              ],
+          ],
+        );
+      },
     );
   }
 
@@ -1616,7 +1655,8 @@ class _PresetTile extends StatelessWidget {
 }
 
 /// Auswahlkachel für ein Cockpit-Theme mit Name, Beschreibung und
-/// Auswahlindikator.
+/// Screenshot. Der Text ist zentriert, die Kachel bleibt so breit wie der
+/// Screenshot und ist vollständig antippbar.
 class _ThemeTile extends StatelessWidget {
   final RadiomatTheme theme;
   final bool isActive;
@@ -1632,61 +1672,85 @@ class _ThemeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final preview = theme.previewAssetPath;
     return _PressableSurface(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(18),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Icon(
-              Icons.smart_display_rounded,
-              size: 21,
-              color: Colors.white.withAlpha(210),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               children: [
-                Text(
-                  theme.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _tileInk,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
+                // Auswahlzustand an der Stelle, an der zuvor das
+                // Display-Symbol stand.
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(18),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Icon(
+                    isActive
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 22,
+                    color: isActive ? accentColor : Colors.white.withAlpha(140),
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  theme.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _tileInkSoft,
-                    fontSize: 11.5,
-                    height: 1.25,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        theme.displayName,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _tileInk,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        theme.description,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _tileInkSoft,
+                          fontSize: 11.5,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                // Gegengewicht zum linken Symbol, damit der Text exakt in
+                // der Kachelmitte sitzt.
+                const SizedBox(width: 54),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Icon(
-            isActive
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            size: 20,
-            color: isActive ? accentColor : Colors.white.withAlpha(90),
-          ),
+          if (preview != null)
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(9),
+              ),
+              child: AspectRatio(
+                aspectRatio: 10 / 7,
+                child: Image.asset(
+                  preview,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+            ),
         ],
       ),
     );

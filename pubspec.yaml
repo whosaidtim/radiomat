@@ -42,3 +42,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/app-icon.png
+    - assets/theme-mib2.png
+    - assets/theme-rns315.png

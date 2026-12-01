@@ -36,6 +36,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const Duration _collapseDelay = Duration(seconds: 3);
 
+  /// Höhe der festen Kopfzeilen von Senderliste und Einstellungen.
+  double get _notificationTopInset => switch (_currentView) {
+    1 => 70,
+    2 => 62,
+    _ => 0,
+  };
+
   void _activateBottomBar() {
     if (!_bottomBarExpanded) {
       setState(() => _bottomBarExpanded = true);
@@ -136,12 +143,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                // Benachrichtigungen schweben über allen Ansichten.
-                const Positioned(
+                // Benachrichtigungen schweben über allen Ansichten, beginnen
+                // aber unterhalb der festen Kopfzeile, damit Titel und
+                // Zurück-Pfeil immer sichtbar bleiben.
+                Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: Mib2NotificationHost(),
+                  child: Mib2NotificationHost(topInset: _notificationTopInset),
                 ),
               ],
             ),

@@ -8,22 +8,23 @@ import 'package:radiomat/themes/mib2/mib2_notification.dart';
 void main() {
   Future<void> pumpHost(
     WidgetTester tester,
-    NotificationService service,
-  ) async {
+    NotificationService service, {
+    double topInset = 0,
+  }) async {
     await tester.pumpWidget(
       Provider<NotificationService>.value(
         value: service,
-        child: const MaterialApp(
+        child: MaterialApp(
           home: Scaffold(
             body: Stack(
               fit: StackFit.expand,
               children: [
-                ColoredBox(color: Colors.black),
+                const ColoredBox(color: Colors.black),
                 Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: Mib2NotificationHost(),
+                  child: Mib2NotificationHost(topInset: topInset),
                 ),
               ],
             ),
@@ -161,6 +162,21 @@ void main() {
     await removeHost(tester);
   });
 
+  testWidgets('Benachrichtigungen starten unterhalb der Kopfzeile', (
+    tester,
+  ) async {
+    final service = NotificationService();
+    await pumpHost(tester, service, topInset: 70);
+
+    service.show('Hinweis', duration: const Duration(seconds: 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(tester.getTopLeft(find.text('Hinweis')).dy, greaterThan(70));
+
+    await removeHost(tester);
+  });
+
   testWidgets('Mehrere Meldungen werden gleichzeitig untereinander angezeigt', (
     tester,
   ) async {
@@ -219,7 +235,7 @@ void main() {
 
     await tester.tap(find.text('Zweite Meldung'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Zweite Meldung'), findsNothing);
     expect(find.text('Erste Meldung'), findsOneWidget);

@@ -32,6 +32,9 @@ class Rns315Theme extends RadiomatTheme {
   String? get fontFamily => null;
 
   @override
+  String? get previewAssetPath => 'assets/theme-rns315.png';
+
+  @override
   ThemeData buildThemeData(AmbientColors ambientColors) {
     return ThemeData(
       useMaterial3: true,

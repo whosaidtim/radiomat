@@ -36,7 +36,11 @@ class _NoticeItem {
 /// Es werden höchstens [maxVisible] Meldungen gleichzeitig angezeigt. Kommt
 /// eine weitere hinzu, verschwindet die älteste am unteren Ende des Stapels.
 class Mib2NotificationHost extends StatefulWidget {
-  const Mib2NotificationHost({super.key});
+  const Mib2NotificationHost({super.key, this.topInset = 0});
+
+  /// Abstand zur Oberkante, damit feste Kopfzeilen (Titel, Zurück-Pfeil)
+  /// sichtbar bleiben.
+  final double topInset;
 
   /// Maximale Anzahl gleichzeitig sichtbarer Benachrichtigungen.
   static const int maxVisible = 3;
@@ -88,7 +92,7 @@ class _Mib2NotificationHostState extends State<Mib2NotificationHost> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: EdgeInsets.fromLTRB(16, widget.topInset + 12, 16, 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -131,7 +135,7 @@ class _FloatingNotificationState extends State<_FloatingNotification>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 280),
     );
     _controller.forward();
     _holdTimer = Timer(widget.notification.duration, _close);

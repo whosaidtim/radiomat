@@ -29,6 +29,9 @@ class Mib2Theme extends RadiomatTheme {
   String? get fontFamily => null; // System-Schrift (roboto-ähnlich)
 
   @override
+  String? get previewAssetPath => 'assets/theme-mib2.png';
+
+  @override
   ThemeData buildThemeData(AmbientColors ambientColors) {
     return ThemeData(
       useMaterial3: true,
