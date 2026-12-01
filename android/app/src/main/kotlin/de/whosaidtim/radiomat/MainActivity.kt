@@ -1,5 +1,10 @@
 package de.whosaidtim.radiomat
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 
-class MainActivity : FlutterActivity()
+/**
+ * Die Activity erbt von AudioServiceActivity, damit audio_service die
+ * MediaSession binden und System-Medientasten sowie Android Auto korrekt
+ * verarbeiten kann.
+ */
+class MainActivity : AudioServiceActivity()

@@ -18,6 +18,10 @@ dependencies:
   flutter_colorpicker: ^1.1.0
   media_kit: ^1.2.6
   media_kit_libs_audio: ^1.0.7
+  # Systemweite Mediensteuerung (Android MediaSession / MPRIS unter Linux)
+  audio_service: ^0.18.19
+  audio_service_mpris: ^0.2.1
+  audio_session: ^0.1.25
   country_flags: ^4.1.2
   path_provider: ^2.1.6
 

@@ -1,0 +1,270 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:radiomat/models/radio_station.dart';
+import 'package:radiomat/services/custom_stations_service.dart';
+import 'package:radiomat/services/favorites_service.dart';
+import 'package:radiomat/services/logo_cache_service.dart';
+import 'package:radiomat/services/radio_player_service.dart';
+import 'package:radiomat/services/settings_service.dart';
+import 'package:radiomat/services/radiomat_audio_handler.dart';
+
+/// Player-Double: protokolliert, welche Sender gestartet werden.
+class _FakePlayer extends RadioPlayerService {
+  _FakePlayer() : super(trackOrder: null);
+
+  final List<RadioStation> played = [];
+  RadioStation? _current;
+  bool _playing = false;
+  String? _artist;
+  String? _track;
+  String? _error;
+
+  @override
+  RadioStation? get currentStation => _current;
+
+  @override
+  bool get isPlaying => _playing;
+
+  @override
+  bool get isBuffering => false;
+
+  @override
+  String? get artist => _artist;
+
+  @override
+  String? get track => _track;
+
+  @override
+  String? get errorMessage => _error;
+
+  void setMetadata({String? artist, String? track, bool playing = true}) {
+    _artist = artist;
+    _track = track;
+    _playing = playing;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> playStation(RadioStation station) async {
+    played.add(station);
+    _current = station;
+    _error = null;
+    _playing = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> togglePlayPause() async {
+    _playing = !_playing;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> stop() async {
+    _current = null;
+    _playing = false;
+    _artist = null;
+    _track = null;
+    notifyListeners();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
+
+  const a = RadioStation(stationUuid: 'a', name: 'N-JOY', urlResolved: 'url-a');
+  const b = RadioStation(stationUuid: 'b', name: 'NDR 2', urlResolved: 'url-b');
+  const c = RadioStation(
+    stationUuid: 'c',
+    name: 'ENERGY',
+    urlResolved: 'url-c',
+  );
+
+  late _FakePlayer player;
+  late FavoritesService favorites;
+  late CustomStationsService customStations;
+  late LogoCacheService logoCache;
+  late SettingsService settings;
+  late RadiomatAudioHandler handler;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    player = _FakePlayer();
+    favorites = FavoritesService();
+    customStations = CustomStationsService();
+    logoCache = LogoCacheService();
+    settings = SettingsService();
+    // FavoritesService lädt asynchron; zuerst den Ladevorgang abschließen.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await favorites.setFavorite(0, 0, a);
+    await favorites.setFavorite(0, 1, b);
+    await favorites.setFavorite(0, 2, c);
+    handler = RadiomatAudioHandler(
+      player: player,
+      favorites: favorites,
+      customStations: customStations,
+      logoCache: logoCache,
+      settings: settings,
+    );
+  });
+
+  tearDown(() {
+    handler.disposeHandler();
+    player.dispose();
+    favorites.dispose();
+    customStations.dispose();
+    logoCache.dispose();
+    settings.dispose();
+  });
+
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 200));
+
+  test(
+    'Metadaten enthalten Sender, Titel, Interpret und Radiomat als Album',
+    () async {
+      // Interpret oben, Titel darunter – wie in den Einstellungen gewählt.
+      await settings.setMainLine(PlayerDisplayField.artist);
+      await settings.setSubLine1(PlayerDisplayField.title);
+      await settings.setSubLine2(PlayerDisplayField.none);
+      await player.playStation(a);
+      player.setMetadata(artist: 'Alle Farben', track: 'Fading');
+      await settle();
+
+      final item = handler.mediaItem.value!;
+      expect(item.id, '$mediaStationPrefix${a.stationUuid}');
+      expect(item.title, 'Alle Farben');
+      expect(item.artist, 'Fading');
+      expect(item.album, 'N-JOY');
+      expect(item.isLive, isTrue);
+    },
+  );
+
+  test('Android-Anzeige hat drei Zeilen mit dem Sendernamen oben', () async {
+    await settings.setMainLine(PlayerDisplayField.artist);
+    await settings.setSubLine1(PlayerDisplayField.title);
+    await settings.setSubLine2(PlayerDisplayField.none);
+    await player.playStation(a);
+    player.setMetadata(artist: 'Clean Bandit', track: 'Solo');
+    await settle();
+
+    final item = handler.mediaItem.value!;
+    expect(item.displayTitle, 'N-JOY');
+    expect(item.displaySubtitle, 'Clean Bandit');
+    expect(item.displayDescription, 'Solo');
+  });
+
+  test('ohne ICY-Daten fällt der Titel auf den Sendernamen zurück', () async {
+    await player.playStation(b);
+    await settle();
+    // Ohne ICY-Daten bleibt nur der Titel; der Interpret fällt auf den
+    // Sendernamen zurück.
+    expect(handler.mediaItem.value!.title, 'NDR 2');
+    expect(handler.mediaItem.value!.artist, 'NDR 2');
+  });
+
+  test(
+    'Änderung der Anzeigereihenfolge wirkt live auf System-Metadaten',
+    () async {
+      await player.playStation(a);
+      player.setMetadata(artist: 'Alle Farben', track: 'Fading');
+      await settle();
+      // Standard (Sendername / Titel / Interpret): Titel groß, Interpret klein.
+      expect(handler.mediaItem.value!.title, 'Fading');
+      expect(handler.mediaItem.value!.artist, 'Alle Farben');
+
+      await settings.setMainLine(PlayerDisplayField.artist);
+      await settings.setSubLine1(PlayerDisplayField.title);
+      await settings.setSubLine2(PlayerDisplayField.none);
+      await settle();
+
+      expect(handler.mediaItem.value!.title, 'Alle Farben');
+      expect(handler.mediaItem.value!.artist, 'Fading');
+    },
+  );
+
+  test('Playback-State meldet playing und buffering korrekt', () async {
+    await player.playStation(a);
+    expect(handler.playbackState.value.playing, isTrue);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.ready,
+    );
+    expect(handler.playbackState.value.controls, contains(MediaControl.pause));
+
+    await handler.pause();
+    expect(handler.playbackState.value.playing, isFalse);
+    expect(handler.playbackState.value.controls, contains(MediaControl.play));
+
+    await handler.play();
+    expect(handler.playbackState.value.playing, isTrue);
+  });
+
+  test('skipToNext und skipToPrevious blättern durch die Favoriten', () async {
+    await player.playStation(a);
+    await handler.skipToNext();
+    expect(player.currentStation, b);
+    await handler.skipToNext();
+    expect(player.currentStation, c);
+    // Wrap-around
+    await handler.skipToNext();
+    expect(player.currentStation, a);
+    await handler.skipToPrevious();
+    expect(player.currentStation, c);
+  });
+
+  test('überschriebener Sendername wird in den Metadaten verwendet', () async {
+    await customStations.setOverride(a.copyWith(name: 'Mein N-JOY'));
+    await player.playStation(a);
+    await settle();
+    expect(handler.mediaItem.value!.album, 'Mein N-JOY');
+  });
+
+  test('Browse-Tree liefert Favoriten und eigene Sender', () async {
+    await customStations.addStation(
+      const RadioStation(
+        stationUuid: 'x',
+        name: 'Mein Radio',
+        urlResolved: 'u',
+      ),
+    );
+    final root = await handler.getChildren('root');
+    expect(
+      root.map((item) => item.id),
+      containsAll([mediaRootFavorites, mediaRootCustom]),
+    );
+    expect(root.first.playable, isFalse);
+
+    final favs = await handler.getChildren(mediaRootFavorites);
+    expect(
+      favs.map((item) => item.title),
+      containsAll(['N-JOY', 'NDR 2', 'ENERGY']),
+    );
+
+    final customs = await handler.getChildren(mediaRootCustom);
+    expect(customs.single.title, 'Mein Radio');
+  });
+
+  test('playFromMediaId startet den passenden Sender direkt', () async {
+    await handler.playFromMediaId('$mediaStationPrefix${c.stationUuid}');
+    expect(player.currentStation, c);
+    expect(player.played, [c]);
+  });
+
+  test('stop setzt den Player zurück und meldet idle', () async {
+    await player.playStation(a);
+    await handler.stop();
+    await settle();
+    expect(player.currentStation, isNull);
+    // Nach dem Stopp bleibt ein gültiges Platzhalter-Item für MPRIS.
+    expect(handler.mediaItem.value!.id, 'radiomat_idle');
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+  });
+}

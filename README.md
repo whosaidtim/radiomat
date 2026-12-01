@@ -40,6 +40,7 @@ die Wiedergabe läuft über `media_kit`. Alle Daten bleiben lokal und lassen sic
 | 🎛️ **Player** | 6 Favoriten pro Seite (bis 18), Pfeile & Wischen, Long-Press zum Speichern, freie 3-Zeilen-Anzeige, Live-ICY-Titel mit automatischer Reihenfolge-Erkennung |
 | 🎨 **Themes** | Discover Media · RCD 315 / RNS 315 (Halbkreis mit Icons) · RCD 510 / RNS 510 (rechteckige Textkacheln) |
 | ⏱️ **Sleep-Timer** | 10 Presets (5 Min – 24 Std.), Wheel Picker für 1 Sek – 24 Std., Ausblenden auf 0 % und Stream-Stopp |
+| 🎧 **Mediensteuerung** | Systemsteuerung unter Linux (MPRIS) und Android, Headset-Tasten, Android Auto mit Favoriten & eigenen Sendern |
 | 📻 **Senderliste** | Eigene Sender, Länder (mit Flaggen), 16 Bundesländer, Kategorien, kontextbezogene Suche, Sortierung, Lazy Loading |
 | 🖼️ **Logos** | Mehrstufiger Resolver (Cache, Website, radio-browser, ICY, Wikimedia), progressive Anzeige, Online-Suche |
 | 🎨 **Farben** | Zwei Akzentfarben, 12 Presets, eigene Presets, Color-Picker mit Hex-Eingabe |
@@ -102,7 +103,8 @@ lib/
 ```
 
 **Pakete:** `provider` · `http` · `media_kit` + `media_kit_libs_audio` · `shared_preferences` ·
-`file_picker` · `flutter_colorpicker` · `country_flags` · `path_provider`
+`file_picker` · `flutter_colorpicker` · `country_flags` · `path_provider` ·
+`audio_service` · `audio_service_mpris` · `audio_session`
 
 Verbindliche Architektur- und Stilhinweise stehen in [`AGENTS.md`](AGENTS.md)
 (deutsche Commits, Plattform-Kompatibilität, keine hartcodierten Akzentfarben in Themes).

@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'services/favorites_service.dart';
 import 'services/logo_cache_service.dart';
 import 'services/notification_service.dart';
 import 'services/radio_player_service.dart';
+import 'services/radiomat_audio_handler.dart';
 import 'services/settings_service.dart';
 import 'services/sleep_timer_service.dart';
 import 'themes/theme_registry.dart';
@@ -34,6 +36,74 @@ Future<void> main() async {
 
   MediaKit.ensureInitialized();
   runApp(const RadiomatApp());
+}
+
+/// Initialisiert `audio_service` **eager** und stellt den Handler den
+/// Nachkommen bereit. Ein bloßer Provider wäre lazy – `AudioService.init`
+/// würde nie laufen und es gäbe weder unter Linux (MPRIS) noch unter Android
+/// eine Systemsteuerung.
+class _AudioServiceBootstrap extends StatefulWidget {
+  const _AudioServiceBootstrap({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_AudioServiceBootstrap> createState() => _AudioServiceBootstrapState();
+}
+
+class _AudioServiceBootstrapState extends State<_AudioServiceBootstrap> {
+  RadiomatAudioHandler? _handler;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAudioService();
+  }
+
+  Future<void> _initAudioService() async {
+    try {
+      final handler = await AudioService.init(
+        builder: () => RadiomatAudioHandler(
+          player: context.read<RadioPlayerService>(),
+          favorites: context.read<FavoritesService>(),
+          customStations: context.read<CustomStationsService>(),
+          logoCache: context.read<LogoCacheService>(),
+          settings: context.read<SettingsService>(),
+        ),
+        config: AudioServiceConfig(
+          androidNotificationChannelId: 'de.whosaidtim.radiomat.channel.audio',
+          androidNotificationChannelName: 'Radiomat',
+          androidNotificationChannelDescription:
+              'Steuerung der Radiomat-Webradio-Wiedergabe',
+          androidNotificationOngoing: false,
+          androidStopForegroundOnPause: true,
+          androidResumeOnClick: true,
+          notificationColor: const Color(0xFF00B0F0),
+          androidBrowsableRootExtras: const <String, dynamic>{
+            'media.search.browsable': true,
+            'media.search.supported': true,
+          },
+        ),
+      );
+      if (!mounted) {
+        handler.disposeHandler();
+        return;
+      }
+      setState(() => _handler = handler);
+    } catch (e, stack) {
+      debugPrint('AudioService-Initialisierung fehlgeschlagen: $e\n$stack');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final handler = _handler;
+    if (handler == null) return widget.child;
+    return Provider<RadiomatAudioHandler>.value(
+      value: handler,
+      child: widget.child,
+    );
+  }
 }
 
 class RadiomatApp extends StatelessWidget {
@@ -60,16 +130,18 @@ class RadiomatApp extends StatelessWidget {
           ),
         ),
       ],
-      child: Consumer2<AmbientProvider, SettingsService>(
-        builder: (context, ambient, settings, _) {
-          final theme = ThemeRegistry.resolve(settings.activeThemeId);
-          return MaterialApp(
-            debugShowCheckedModeBanner: false,
-            title: 'Radiomat',
-            theme: theme.buildThemeData(ambient.colors),
-            home: const HomeScreen(),
-          );
-        },
+      child: _AudioServiceBootstrap(
+        child: Consumer2<AmbientProvider, SettingsService>(
+          builder: (context, ambient, settings, _) {
+            final theme = ThemeRegistry.resolve(settings.activeThemeId);
+            return MaterialApp(
+              debugShowCheckedModeBanner: false,
+              title: 'Radiomat',
+              theme: theme.buildThemeData(ambient.colors),
+              home: const HomeScreen(),
+            );
+          },
+        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ kurzen Überblick gibt die [`README.md`](../README.md).
 - [Cockpit-Themes](#cockpit-themes)
 - [Player & Wiedergabe](#player--wiedergabe)
 - [Sleep-Timer](#sleep-timer)
+- [Systemweite Mediensteuerung & Android Auto](#systemweite-mediensteuerung--android-auto)
 - [Senderliste & Suche](#senderliste--suche)
 - [Senderlogos](#senderlogos)
 - [Eigene Sender & Überschreibungen](#eigene-sender--überschreibungen)
@@ -162,6 +163,72 @@ Im Setup unter **Wiedergabe › Sleep-Timer**:
   (`radiomat_sleep_timer_seconds`) gespeichert und als `sleepTimerSeconds` ins
   Backup übernommen. Ältere Minuten-Werte werden beim Laden und Import
   übernommen.
+
+---
+
+## Systemweite Mediensteuerung & Android Auto
+
+Radiomat ist über `audio_service` an die Mediensteuerung des Betriebssystems
+angebunden. Unter Linux sorgt `audio_service_mpris` für MPRIS (D-Bus), sodass
+KDE Plasma, GNOME und andere Desktop-Umgebungen den Player anzeigen und
+steuern können. Unter Android nutzt die App eine MediaSession mit Foreground
+Service, Media-Button-Unterstützung und einem MediaBrowserService für Android
+Auto.
+
+### Was der Audio-Handler macht
+
+Der `RadiomatAudioHandler` spiegelt den bestehenden `media_kit`-Player:
+
+- **Playback-State:** `playing`, `buffering`, `ready`, `idle` und `error`
+  werden samt passender Controls an das System gemeldet. Der Foreground-Service
+  läuft, solange wiedergegeben wird.
+- **Metadaten:** Bei jedem Senderwechsel und bei neuen ICY-Daten werden
+  `MediaItem`-Felder aktualisiert:
+  - `title`: der der in den Einstellungen gewählten Reihenfolge erste Wert
+    aus Titel/Interpret (z. B. der Interpret, wenn „Interpret“ vor „Titel“ steht)
+  - `artist`: der zweite Wert aus Titel/Interpret (z. B. der Titel)
+  - `album`: Sendername
+  - `displayTitle`/`displaySubtitle`/`displayDescription`: drei getrennte
+    Zeilen für die Android-Benachrichtigung – Sendername ganz oben, darunter
+    die konfigurierten Titel-/Interpret-Werte
+  - `album`: „Radiomat“
+  - `artUri`: kompakte `file://`-URI des lokal zwischengespeicherten Logos
+    (vom `LogoCacheService` einmalig geschrieben) oder die HTTP-Favicon-URL.
+    `data:`-URIs mit vollständigem Base64 werden bewusst nicht verwendet, da
+    sie MPRIS/D-Bus und die App blockieren können.
+- **System-Controls:** `play`, `pause`, `stop`, `skipToNext` und
+  `skipToPrevious`. Vorwärts/rückwärts blättert durch die gespeicherten
+  Favoriten in der Reihenfolge Seite → Slot, mit Wrap-around am Ende. Headset-
+  tasten, Desktop-Medientasten, Benachrichtigung und Sperrbildschirm nutzen
+  dieselben Befehle.
+- **Reihenfolge aus den Einstellungen:** Die System-Metadaten greifen auf
+  `SettingsService.displayConfig` zu. Titel und Interpret werden in der dort
+  gewählten Reihenfolge auf die zwei System-Zeilen gemappt; der Sendername
+  erscheint als Album. Wird im Setup z. B. „Interpret“ vor „Titel“ gewählt,
+  steht der Interpret oben und der Titel darunter – genauso unter Linux und
+  Android. Fehlen ICY-Daten, wird der Sendername als Fallback verwendet.
+  Änderungen wirken sofort.
+- **Audio-Fokus:** Über `audio_session` pausiert die Wiedergabe bei Anrufen
+  oder Navi-Ansagen und wird danach automatisch fortgesetzt. Beim Trennen von
+  Kopfhörern wird pausiert.
+- **Android-Auto-Bibliothek:** Der Browse-Tree hat auf der Root-Ebene die
+  Ordner **Favoriten** und **Eigene Sender**. Beim Öffnen erscheinen die
+  jeweiligen Sender als abspielbare Einträge mit Logo. Die Auswahl über
+  `playFromMediaId` startet den Stream direkt; die App-UI bleibt synchron,
+  weil beide auf denselben Player zugreifen.
+
+### Native Android-Konfiguration
+
+- Activity: `AudioServiceActivity` (statt `FlutterActivity`)
+- Service: `AudioService` mit `android:foregroundServiceType="mediaPlayback"`
+  und Intent-Filter `android.media.browse.MediaBrowserService`
+- Receiver: `MediaButtonReceiver` für `MEDIA_BUTTON`
+- Permissions: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,
+  `WAKE_LOCK`, `BLUETOOTH`, `BLUETOOTH_CONNECT`
+- `res/xml/automotive_app_desc.xml` mit `<uses name="media"/>`
+
+Die Initialisierung erfolgt in `main.dart` über `AudioService.init` mit dem
+Benachrichtigungskanal `de.whosaidtim.radiomat.channel.audio`.
 
 ---
 

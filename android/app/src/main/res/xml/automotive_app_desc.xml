@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<automotiveApp>
+    <!-- Ermöglicht es Android Auto, den Medien-Browse-Tree des AudioHandlers
+         anzuzeigen und Wiedergabebefehle an Radiomat zu senden. -->
+    <uses name="media"/>
+</automotiveApp>

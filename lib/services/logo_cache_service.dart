@@ -29,6 +29,41 @@ class LogoCacheService extends ChangeNotifier {
     return _logos[stationUuid];
   }
 
+  /// Schreibt ein Logo einmalig in eine Datei und liefert eine kompakte
+  /// `file://`-URI zurück. Systemweite Player (MPRIS, Android MediaSession)
+  /// können so das Logo anzeigen, ohne megabytegroße `data:`-URIs über den
+  /// Bus zu schicken.
+  Future<Uri?> fileUriFor(String stationUuid, {String? base64Override}) async {
+    final encoded = base64Override != null && base64Override.isNotEmpty
+        ? base64Override
+        : logoFor(stationUuid);
+    if (encoded == null || encoded.isEmpty) return null;
+    final file = await _artFile(stationUuid);
+    if (_written[stationUuid] == encoded && await file.exists()) {
+      return Uri.file(file.path);
+    }
+    try {
+      final bytes = base64Decode(encoded);
+      await file.writeAsBytes(bytes, flush: true);
+      _written[stationUuid] = encoded;
+      return Uri.file(file.path);
+    } catch (e) {
+      debugPrint('Logo-Datei-Fehler: $e');
+      return null;
+    }
+  }
+
+  /// Bereits geschriebene Logo-Dateien (Base64 → nur einmal pro Änderung).
+  final Map<String, String> _written = {};
+
+  Future<File> _artFile(String stationUuid) async {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory('${base.path}${Platform.pathSeparator}logo_cache');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final safe = stationUuid.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    return File('${dir.path}${Platform.pathSeparator}art_$safe.png');
+  }
+
   Future<void> ensureLoaded() {
     if (_loaded) return Future.value();
     return _loading ??= _load();

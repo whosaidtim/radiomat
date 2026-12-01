@@ -49,10 +49,11 @@ radiomat/
     │   ├── icy_metadata_stub.dart      # Web-Stub für ICY-Stream-Metadaten
     │   ├── icy_metadata_io.dart        # Native ICY-StreamTitle-Parser (Icy-MetaData: 1 / icy-metaint)
     │   ├── image_loader_io.dart        # Mehrstufiger Logo-Resolver (Cache, favicon, Website-Metadaten, Manifest, icy-logo) + Platten-Cache
-    │   ├── logo_cache_service.dart     # Persistiert aufgelöste Logos als Base64 für Export/Import
+    │   ├── logo_cache_service.dart     # Persistiert Logos als Base64 + file://-URI für System-Player
     │   ├── notification_service.dart   # Zentraler Broadcast-Stream für MIB2-Benachrichtigungen (Erfolg, Info, Warnung, Fehler)
     │   ├── radio_browser_api.dart      # HTTP-Client für https://de1.api.radio-browser.info/json (kontextbezogene Suche, Länder, Pagination)
     │   ├── radio_player_service.dart   # Plattformübergreifender Audio-Player (media_kit) + erweiterter ICY-Parser
+    │   ├── radiomat_audio_handler.dart # Systemweite Mediensteuerung (audio_service, MPRIS, Android Auto)
     │   ├── settings_service.dart       # Persistente Einstellungen (PlayerDisplayConfig, Theme, Sleep-Timer-Sekunden)
     │   ├── sleep_timer_service.dart    # Sleep-Timer mit Restzeit, proportionalem Fade und Stream-Stopp
     │   └── track_order_service.dart    # Erkennt pro Sender, ob Titel oder Interpret zuerst gesendet wird (iTunes-Abgleich, gecacht)
@@ -134,6 +135,14 @@ Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben 
 - **Frei konfigurierbare Header-Anzeige** (`SettingsService` / `PlayerDisplayConfig`):
   - Im Setup lassen sich **Hauptzeile (groß)**, **Unterzeile 1 (fett)** und **Unterzeile 2 (dezent)** unabhängig belegen mit: *Sendername*, *Titel*, *Interpret*, *Land* oder *Aus (Nichts anzeigen)*.
   - Striktes Feld-Mapping: Wenn *Titel* oder *Interpret* gewählt ist und noch keine ICY-Daten vorliegen, rutscht kein Land als Fallback nach.
+- **Systemweite Mediensteuerung** (`RadiomatAudioHandler`, `audio_service`, `audio_service_mpris`, `audio_session`):
+  - Der `RadiomatAudioHandler` spiegelt den `media_kit`-Player in eine Android-MediaSession und unter Linux in MPRIS (D-Bus). Er meldet `playing`, `buffering`, `idle` und `error` samt controls an das Betriebssystem.
+  - `MediaItem`-Metadaten werden bei jedem Senderwechsel und bei neuen ICY-Daten aktualisiert. Aus den laut `SettingsService.displayConfig` konfigurierten Feldern werden **Titel** und **Interpret** in der dort gewählten Reihenfolge auf `title`/`artist` gemappt (z. B. Interpret oben, Titel darunter); der **Sendername** wird als `album` und über `displayTitle` ganz oben in der Android-Benachrichtigung gemeldet. `displaySubtitle`/`displayDescription` enthalten die zwei konfigurierten Werte – Android zeigt damit **drei** Zeilen. `artUri` = kompakte `file://`-URI des zwischengespeicherten Logos (oder HTTP-Favicon). Änderungen der Anzeigereihenfolge wirken sofort. **Nie** `data:`-URIs mit vollständigem Base64 an das Betriebssystem senden – das hängt MPRIS/D-Bus und die App auf. Wiederholte identische Metadaten werden nicht erneut publiziert.
+  - System-Controls: `play`, `pause`, `stop`, `skipToNext` und `skipToPrevious` – die Skip-Befehle blättern durch die gespeicherten Favoriten (Seite → Slot, mit Wrap-around).
+  - `audio_session` regelt Audio-Fokus: bei Anrufen/Navi-Ansagen wird pausiert und danach automatisch fortgesetzt; beim Trennen von Kopfhörern wird pausiert.
+  - Android-Auto-Browse-Tree über `getChildren`: Root mit den Ordnern **Favoriten** und **Eigene Sender**, darunter die jeweils abspielbaren Sender inklusive Logo; `playFromMediaId` startet den Stream direkt und hält die UI synchron.
+  - Android: `AudioServiceActivity` als MainWindow, `AudioService` (MediaBrowserService), `MediaButtonReceiver`, `FOREGROUND_SERVICE(_MEDIA_PLAYBACK)`, `WAKE_LOCK` und `automotive_app_desc.xml` mit `<uses name="media"/>`.
+  - Initialisierung in `main.dart` über `AudioService.init` mit `AudioServiceConfig` (Channel `de.whosaidtim.radiomat.channel.audio`).
 - **Sleep-Timer** (`SleepTimerService`, `RadioPlayerService`):
   - Im Setup unter **Wiedergabe › Sleep-Timer** mit den Presets 5, 10, 15, 30 Minuten sowie 1, 2, 3, 6, 12 und 24 Stunden. Der freie Zeitraum läuft von **00:00:01 bis 24:00:00** und wird über einen dreispaltigen Wheel Picker (Std. 0–24, Min./Sek. 0–59) eingestellt; bei 24 Std. werden Minuten und Sekunden automatisch auf 0 begrenzt. Die Zahlentrommeln sind per Touch und Mausrad bedienbar, die Auswahlmarkierung nutzt den aktuellen Akzentfarbton.
   - Läuft als appweiter `ChangeNotifier` unabhängig von Ansicht und Theme; Restzeit und Fortschritt werden **jede Sekunde** live aktualisiert, ein Abbruch ist jederzeit möglich.
