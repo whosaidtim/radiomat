@@ -95,12 +95,13 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 - **Animierte Navigationsleiste**: „Webradio“ mit „Band“-Eintrag, „Senderliste“ und „Setup“.
   Sie klappt bei Mausbewegung oder Touch auf und nach drei Sekunden Inaktivität wieder ein.
 - **Pagination-Punkte** zeigen die aktuelle Favoriten-Seite.
-- **VW-artige Benachrichtigungen**: schweben von oben herein und zeigen am unteren Rand
-  eine Linie, die mittig in beide Richtungen wächst. Der Typ bestimmt Icon und Farbe:
-  Haken in Hellgrün (Erfolg), Info in Weiß, Ausrufezeichen in Gelb (Warnung) oder Rot
-  (Fehler/Stream-Abbruch). Bis zu drei Meldungen werden gleichzeitig untereinander
-  gestapelt – die neueste immer ganz oben. In Senderliste und Setup beginnen sie
-  unterhalb der Kopfzeile, damit Titel und Zurück-Pfeil sichtbar bleiben.
+- **VW-artige Benachrichtigungen**: gleiten seitlich unten rechts herein und stapeln
+  sich nach oben – die neueste immer ganz unten. Die Typfarbe füllt die ganze Karte
+  (leicht transparent, ca. 68 %): Grün mit Haken (Erfolg), Blau mit Info-Icon,
+  Gelb mit Ausrufezeichen (Warnung) oder Rot (Fehler/Stream-Abbruch). Auf großen
+  Bildschirmen sind bis zu fünf Meldungen gleichzeitig sichtbar, auf Smartphones
+  bis zu drei. Jede schließt nach vier Sekunden automatisch und lässt sich per
+  Tipp ausblenden.
 
 ### 🎨 Cockpit-Themes
 

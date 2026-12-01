@@ -9,8 +9,12 @@ void main() {
   Future<void> pumpHost(
     WidgetTester tester,
     NotificationService service, {
-    double topInset = 0,
+    Size size = const Size(1200, 800),
   }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       Provider<NotificationService>.value(
         value: service,
@@ -20,12 +24,7 @@ void main() {
               fit: StackFit.expand,
               children: [
                 const ColoredBox(color: Colors.black),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: Mib2NotificationHost(topInset: topInset),
-                ),
+                const Positioned.fill(child: Mib2NotificationHost()),
               ],
             ),
           ),
@@ -36,6 +35,21 @@ void main() {
 
   Future<void> removeHost(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
+  }
+
+  /// Hintergrundfarbe der sichtbaren Benachrichtigungskarte.
+  BoxDecoration cardDecoration(WidgetTester tester) {
+    final decorations = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(Mib2NotificationHost),
+            matching: find.byType(Container),
+          ),
+        )
+        .map((container) => container.decoration)
+        .whereType<BoxDecoration>()
+        .where((decoration) => decoration.color != null);
+    return decorations.first;
   }
 
   test('Service reicht Nachrichten mit Typ weiter', () async {
@@ -72,11 +86,14 @@ void main() {
     expect(find.text('Seite 1 · Platz 3'), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
 
-    // Die Linie ist am Ende der Einblendung vollständig ausgefahren.
-    final line = tester.widget<FractionallySizedBox>(
-      find.byType(FractionallySizedBox),
-    );
-    expect(line.widthFactor, closeTo(1, 0.02));
+    // Die Grundfarbe füllt die Karte mit leichter Transparenz, eine
+    // zusätzliche Linie am unteren Rand gibt es nicht mehr.
+    final decoration = cardDecoration(tester);
+    expect(decoration.color!.r, closeTo(0x4C / 255, 0.01));
+    expect(decoration.color!.g, closeTo(0xAF / 255, 0.01));
+    expect(decoration.color!.b, closeTo(0x50 / 255, 0.01));
+    expect(decoration.color!.a, closeTo(0.68, 0.01));
+    expect(find.byType(FractionallySizedBox), findsNothing);
 
     // Anzeigedauer abwarten, Ausblendanimation abschließen.
     await tester.pump(const Duration(seconds: 1));
@@ -86,9 +103,29 @@ void main() {
     await removeHost(tester);
   });
 
-  testWidgets('Warnung nutzt gelbes Ausrufezeichen und gelbe Linie', (
-    tester,
-  ) async {
+  testWidgets('Meldungen erscheinen unten rechts', (tester) async {
+    final service = NotificationService();
+    await pumpHost(tester, service, size: const Size(1200, 800));
+
+    service.show('Hinweis', duration: const Duration(seconds: 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final rect = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(Mib2NotificationHost),
+            matching: find.byType(GestureDetector),
+          )
+          .first,
+    );
+    expect(rect.right, closeTo(1200 - 16, 1));
+    expect(rect.bottom, closeTo(800 - 16, 1));
+
+    await removeHost(tester);
+  });
+
+  testWidgets('Warnung füllt die Karte gelb', (tester) async {
     final service = NotificationService();
     await pumpHost(tester, service);
 
@@ -97,23 +134,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final icon = tester.widget<Icon>(find.byIcon(Icons.priority_high_rounded));
-    expect(icon.color, const Color(0xFFFFC64A));
-    final line = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byType(FractionallySizedBox),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect(line.color, const Color(0xFFFFC64A));
+    // Das Icon ist eine hellere Variante der Grundfarbe.
+    expect(icon.color, Color.lerp(const Color(0xFFC99522), Colors.white, 0.55));
+    final fill = cardDecoration(tester).color!;
+    expect(fill.r, closeTo(0xC9 / 255, 0.01));
+    expect(fill.g, closeTo(0x95 / 255, 0.01));
+    expect(fill.b, closeTo(0x22 / 255, 0.01));
+    expect(fill.a, closeTo(0.68, 0.01));
 
     await removeHost(tester);
   });
 
-  testWidgets('Fehler nutzt rotes Ausrufezeichen und rote Linie', (
-    tester,
-  ) async {
+  testWidgets('Fehler füllt die Karte rot', (tester) async {
     final service = NotificationService();
     await pumpHost(tester, service);
 
@@ -124,22 +156,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    final icon = tester.widget<Icon>(find.byIcon(Icons.priority_high_rounded));
-    expect(icon.color, const Color(0xFFFF5252));
-    final line = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byType(FractionallySizedBox),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect(line.color, const Color(0xFFFF5252));
+    final fill = cardDecoration(tester).color!;
+    expect(fill.r, closeTo(0xD6 / 255, 0.01));
+    expect(fill.g, closeTo(0x45 / 255, 0.01));
+    expect(fill.b, closeTo(0x45 / 255, 0.01));
+    expect(fill.a, closeTo(0.68, 0.01));
 
     await removeHost(tester);
   });
 
-  testWidgets('Info nutzt weißes Info-Icon und weiße Linie', (tester) async {
+  testWidgets('Info füllt die Karte blau', (tester) async {
     final service = NotificationService();
     await pumpHost(tester, service);
 
@@ -147,41 +173,18 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    final icon = tester.widget<Icon>(find.byIcon(Icons.info_outline_rounded));
-    expect(icon.color, Colors.white);
-    final line = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byType(FractionallySizedBox),
-            matching: find.byType(Container),
-          )
-          .first,
-    );
-    expect(line.color, Colors.white);
+    expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+    final fill = cardDecoration(tester).color!;
+    expect(fill.r, closeTo(0x3E / 255, 0.01));
+    expect(fill.g, closeTo(0x7C / 255, 0.01));
+    expect(fill.b, closeTo(0xB1 / 255, 0.01));
 
     await removeHost(tester);
   });
 
-  testWidgets('Benachrichtigungen starten unterhalb der Kopfzeile', (
-    tester,
-  ) async {
+  testWidgets('Mehrere Meldungen stapeln sich nach oben', (tester) async {
     final service = NotificationService();
-    await pumpHost(tester, service, topInset: 70);
-
-    service.show('Hinweis', duration: const Duration(seconds: 5));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(tester.getTopLeft(find.text('Hinweis')).dy, greaterThan(70));
-
-    await removeHost(tester);
-  });
-
-  testWidgets('Mehrere Meldungen werden gleichzeitig untereinander angezeigt', (
-    tester,
-  ) async {
-    final service = NotificationService();
-    await pumpHost(tester, service);
+    await pumpHost(tester, service, size: const Size(1200, 800));
 
     service.show('Erste Meldung', duration: const Duration(seconds: 5));
     service.show('Zweite Meldung', duration: const Duration(seconds: 5));
@@ -189,19 +192,21 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Alle drei erscheinen sofort, die neueste steht oben.
-    final yDritte = tester.getTopLeft(find.text('Dritte Meldung')).dy;
-    final yZweite = tester.getTopLeft(find.text('Zweite Meldung')).dy;
+    // Die neueste Meldung steht ganz unten, ältere rutschen nach oben.
     final yErste = tester.getTopLeft(find.text('Erste Meldung')).dy;
-    expect(yDritte, lessThan(yZweite));
-    expect(yZweite, lessThan(yErste));
+    final yZweite = tester.getTopLeft(find.text('Zweite Meldung')).dy;
+    final yDritte = tester.getTopLeft(find.text('Dritte Meldung')).dy;
+    expect(yErste, lessThan(yZweite));
+    expect(yZweite, lessThan(yDritte));
 
     await removeHost(tester);
   });
 
-  testWidgets('Es werden höchstens drei Meldungen gestapelt', (tester) async {
+  testWidgets('Auf Smartphones werden höchstens drei Meldungen gestapelt', (
+    tester,
+  ) async {
     final service = NotificationService();
-    await pumpHost(tester, service);
+    await pumpHost(tester, service, size: const Size(380, 780));
 
     for (final label in ['Eins', 'Zwei', 'Drei', 'Vier']) {
       service.show(label, duration: const Duration(seconds: 5));
@@ -214,19 +219,41 @@ void main() {
     expect(find.text('Drei'), findsOneWidget);
     expect(find.text('Vier'), findsOneWidget);
 
-    // Neueste Meldung ganz oben.
+    // Die neueste Meldung steht ganz unten.
     final yVier = tester.getTopLeft(find.text('Vier')).dy;
     final yDrei = tester.getTopLeft(find.text('Drei')).dy;
     final yZwei = tester.getTopLeft(find.text('Zwei')).dy;
-    expect(yVier, lessThan(yDrei));
-    expect(yDrei, lessThan(yZwei));
+    expect(yVier, greaterThan(yDrei));
+    expect(yDrei, greaterThan(yZwei));
+
+    await removeHost(tester);
+  });
+
+  testWidgets('Auf großen Bildschirmen werden bis zu fünf gestapelt', (
+    tester,
+  ) async {
+    final service = NotificationService();
+    await pumpHost(tester, service, size: const Size(1440, 900));
+
+    for (final label in ['Eins', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs']) {
+      service.show(label, duration: const Duration(seconds: 5));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Eins'), findsNothing);
+    expect(find.text('Zwei'), findsOneWidget);
+    expect(find.text('Drei'), findsOneWidget);
+    expect(find.text('Vier'), findsOneWidget);
+    expect(find.text('Fünf'), findsOneWidget);
+    expect(find.text('Sechs'), findsOneWidget);
 
     await removeHost(tester);
   });
 
   testWidgets('Antippen schließt nur die angetippte Meldung', (tester) async {
     final service = NotificationService();
-    await pumpHost(tester, service);
+    await pumpHost(tester, service, size: const Size(1200, 800));
 
     service.show('Erste Meldung', duration: const Duration(seconds: 5));
     service.show('Zweite Meldung', duration: const Duration(seconds: 5));
