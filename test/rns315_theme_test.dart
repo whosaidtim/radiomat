@@ -1,0 +1,311 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:radiomat/models/radio_station.dart';
+import 'package:radiomat/services/ambient_provider.dart';
+import 'package:radiomat/services/custom_stations_service.dart';
+import 'package:radiomat/services/favorites_service.dart';
+import 'package:radiomat/services/logo_cache_service.dart';
+import 'package:radiomat/services/radio_player_service.dart';
+import 'package:radiomat/services/settings_service.dart';
+import 'package:radiomat/themes/mib2/mib2_pagination_dots.dart';
+import 'package:radiomat/themes/mib2/mib2_station_logo.dart';
+import 'package:radiomat/themes/rns315/rns315_arc_favorites.dart';
+import 'package:radiomat/themes/rns315/rns315_radio_player_view.dart';
+import 'package:radiomat/themes/rns315/rns315_bottom_bar.dart';
+import 'package:radiomat/themes/rns315/rns315_theme.dart';
+import 'package:radiomat/themes/theme_registry.dart';
+
+/// 1x1 transparentes PNG als eingebettetes Senderlogo (kein Netzwerkzugriff).
+const String _tinyLogoBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  test('Theme-Registry kennt MIB2 und RNS 315', () {
+    expect(ThemeRegistry.ids, containsAll(<String>['mib2', 'rns315']));
+    expect(ThemeRegistry.get('mib2')!.displayName, 'Discover Media / MIB 2');
+    expect(ThemeRegistry.get('rns315')!.displayName, 'RNS 315 / RCD 315');
+    expect(ThemeRegistry.resolve('rns315'), isA<Rns315Theme>());
+    // Unbekannte IDs fallen auf das Standard-Theme zurück.
+    expect(ThemeRegistry.resolve('unbekannt').id, 'mib2');
+  });
+
+  test('Theme-Auswahl wird gespeichert', () async {
+    SharedPreferences.setMockInitialValues({});
+    final settings = SettingsService();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(settings.activeThemeId, 'mib2');
+
+    await settings.setActiveTheme('rns315');
+    expect(settings.activeThemeId, 'rns315');
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('radiomat_active_theme_id'), 'rns315');
+
+    // Ein neuer Service lädt die gespeicherte Auswahl wieder.
+    final restored = SettingsService();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(restored.activeThemeId, 'rns315');
+    settings.dispose();
+    restored.dispose();
+  });
+
+  Future<FavoritesService> pumpArc(
+    WidgetTester tester,
+    Size size, {
+    RadioStation? stationOnFirstSlot,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final favorites = FavoritesService();
+    final customStations = CustomStationsService();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AmbientProvider()),
+          ChangeNotifierProvider.value(value: favorites),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: size.width,
+              height: size.height,
+              child: Rns315ArcFavorites(
+                pageIndex: 0,
+                customStations: customStations,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    if (stationOnFirstSlot != null) {
+      await favorites.setFavorite(0, 0, stationOnFirstSlot);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    return favorites;
+  }
+
+  testWidgets('Leere Plätze zeigen die Nummern auf einem Halbkreis', (
+    tester,
+  ) async {
+    await pumpArc(tester, const Size(420, 720));
+    expect(tester.takeException(), isNull);
+
+    final centers = <int, Offset>{};
+    for (var slot = 1; slot <= 6; slot++) {
+      final finder = find.text('$slot');
+      expect(finder, findsOneWidget, reason: 'Platz $slot fehlt');
+      centers[slot] = tester.getCenter(finder);
+    }
+
+    // Platz 1 und 2 liegen links, 5 und 6 rechts.
+    expect(centers[1]!.dx, lessThan(centers[2]!.dx));
+    expect(centers[2]!.dx, lessThan(centers[3]!.dx));
+    expect(centers[4]!.dx, lessThan(centers[5]!.dx));
+    expect(centers[5]!.dx, lessThan(centers[6]!.dx));
+
+    // Die mittleren Plätze liegen am höchsten, die äußeren am tiefsten.
+    expect(centers[3]!.dy, lessThan(centers[2]!.dy));
+    expect(centers[2]!.dy, lessThan(centers[1]!.dy));
+    expect(centers[4]!.dy, lessThan(centers[5]!.dy));
+    expect(centers[5]!.dy, lessThan(centers[6]!.dy));
+    expect(centers[1]!.dy, closeTo(centers[6]!.dy, 1.5));
+    expect(centers[3]!.dy, closeTo(centers[4]!.dy, 1.5));
+
+    // Symmetrie um die Fenstermitte.
+    final middle = 420 / 2;
+    expect(centers[1]!.dx, closeTo(middle - (centers[6]!.dx - middle), 1.5));
+  });
+
+  testWidgets('Belegte Plätze zeigen das Logo statt der Nummer', (
+    tester,
+  ) async {
+    await pumpArc(
+      tester,
+      const Size(420, 720),
+      stationOnFirstSlot: const RadioStation(
+        stationUuid: 'logo-test',
+        name: 'Logo Test',
+        urlResolved: 'https://example.com/stream',
+        customLogoBase64: _tinyLogoBase64,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('1'), findsNothing);
+    expect(find.byType(Mib2StationLogo), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('Untere Leiste zeigt Beschriftungen ohne Icons', (tester) async {
+    tester.view.physicalSize = const Size(900, 320);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    var stationListTapped = 0;
+    var settingsTapped = 0;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AmbientProvider(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                const Spacer(),
+                Rns315BottomBar(
+                  height: 64,
+                  onStationListTap: () => stationListTapped++,
+                  onSettingsTap: () => settingsTapped++,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Senderliste'), findsOneWidget);
+    expect(find.text('Webradio'), findsOneWidget);
+    expect(find.text('Setup'), findsOneWidget);
+    expect(find.byType(Icon), findsNothing);
+
+    await tester.tap(find.text('Senderliste'));
+    await tester.tap(find.text('Setup'));
+    expect(stationListTapped, 1);
+    expect(settingsTapped, 1);
+  });
+
+  testWidgets('Senderliste und Setup teilen sich das Button-Design', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 320);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AmbientProvider(),
+        child: const MaterialApp(
+          home: Scaffold(
+            body: Column(children: [Spacer(), Rns315BottomBar(height: 64)]),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final buttons = tester
+        .widgetList<AnimatedContainer>(
+          find.descendant(
+            of: find.byType(Rns315BottomBar),
+            matching: find.byType(AnimatedContainer),
+          ),
+        )
+        .toList();
+    expect(buttons, hasLength(2));
+    for (final button in buttons) {
+      final decoration = button.decoration! as BoxDecoration;
+      expect(decoration.color, const Color(0xFF1A1A1A));
+      expect(decoration.borderRadius, BorderRadius.circular(9));
+    }
+  });
+
+  testWidgets('Wischen und Seitenpunkte wechseln die Favoriten-Seite', (
+    tester,
+  ) async {
+    MediaKit.ensureInitialized();
+    tester.view.physicalSize = const Size(900, 620);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final favorites = FavoritesService();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AmbientProvider()),
+          ChangeNotifierProvider.value(value: favorites),
+          ChangeNotifierProvider(create: (_) => CustomStationsService()),
+          ChangeNotifierProvider(create: (_) => LogoCacheService()),
+          ChangeNotifierProvider(create: (_) => SettingsService()),
+          ChangeNotifierProvider(create: (_) => RadioPlayerService()),
+        ],
+        child: const MaterialApp(home: Scaffold(body: Rns315RadioPlayerView())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    Color dotColor(int index) {
+      final dots = tester
+          .widgetList<AnimatedContainer>(
+            find.descendant(
+              of: find.byType(Mib2PaginationDots),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .toList();
+      return (dots[index].decoration! as BoxDecoration).color!;
+    }
+
+    const active = Color(0xFF0078D7);
+    expect(dotColor(0), active);
+
+    // Wischen nach links wechselt auf die zweite Seite.
+    await tester.drag(find.byType(PageView), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(dotColor(1), active);
+    expect(dotColor(0), isNot(active));
+
+    // Tippen auf den dritten Seitenpunkt springt zurück.
+    final dots = find.descendant(
+      of: find.byType(Mib2PaginationDots),
+      matching: find.byType(AnimatedContainer),
+    );
+    await tester.tap(dots.at(2));
+    await tester.pumpAndSettle();
+    expect(dotColor(2), active);
+  });
+
+  testWidgets('Untere Leiste läuft bei großer Schrift nicht über', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(300, 220);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AmbientProvider(),
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(300, 220),
+              textScaler: TextScaler.linear(3),
+            ),
+            child: const Scaffold(
+              body: Column(children: [Spacer(), Rns315BottomBar(height: 60)]),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+  });
+}

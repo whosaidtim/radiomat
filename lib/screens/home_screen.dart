@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 
 import '../services/notification_service.dart';
 import '../services/radio_player_service.dart';
+import '../services/settings_service.dart';
 import '../themes/mib2/mib2_notification.dart';
 import '../themes/mib2/mib2_radio_player_view.dart';
 import '../themes/mib2/mib2_station_list_view.dart';
 import '../themes/mib2/mib2_settings_view.dart';
+import '../themes/rns315/rns315_radio_player_view.dart';
 
 /// Hauptscreen mit Navigation zwischen Player, Senderliste und Einstellungen.
 /// Verwendet einen IndexedStack für flüssige Übergänge.
@@ -86,6 +88,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeThemeId = context.watch<SettingsService>().activeThemeId;
+
     // Pointer-/Mausaktivität im gesamten Fenster lässt die Leiste aufklappen.
     // Nach 3 Sekunden ohne Aktivität fährt sie wieder auf die reine
     // Icon-Darstellung zurück.
@@ -103,11 +107,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 IndexedStack(
                   index: _currentView,
                   children: [
-                    // 0: Radio Player
-                    Mib2RadioPlayerView(
-                      bottomBarExpanded: _bottomBarExpanded,
-                      onOpenStationList: () => setState(() => _currentView = 1),
-                      onOpenSettings: () => setState(() => _currentView = 2),
+                    // 0: Radio Player – je nach aktivem Theme.
+                    KeyedSubtree(
+                      key: ValueKey('player-$activeThemeId'),
+                      child: activeThemeId == 'rns315'
+                          ? Rns315RadioPlayerView(
+                              onOpenStationList: () =>
+                                  setState(() => _currentView = 1),
+                              onOpenSettings: () =>
+                                  setState(() => _currentView = 2),
+                            )
+                          : Mib2RadioPlayerView(
+                              bottomBarExpanded: _bottomBarExpanded,
+                              onOpenStationList: () =>
+                                  setState(() => _currentView = 1),
+                              onOpenSettings: () =>
+                                  setState(() => _currentView = 2),
+                            ),
                     ),
                     // 1: Senderliste
                     Mib2StationListView(

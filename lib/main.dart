@@ -53,9 +53,9 @@ class RadiomatApp extends StatelessWidget {
           dispose: (_, service) => service.dispose(),
         ),
       ],
-      child: Consumer<AmbientProvider>(
-        builder: (context, ambient, _) {
-          final theme = ThemeRegistry.defaultTheme;
+      child: Consumer2<AmbientProvider, SettingsService>(
+        builder: (context, ambient, settings, _) {
+          final theme = ThemeRegistry.resolve(settings.activeThemeId);
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: 'Radiomat',

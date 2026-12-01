@@ -37,7 +37,7 @@ radiomat/
     │   ├── favorite_slot.dart          # Einzelner Favoriten-Slot (RadioStation? station)
     │   ├── favorites_page.dart         # Favoriten-Seite mit 6 Slots (FavoritesPage.slotsPerPage = 6)
     │   ├── radio_station.dart          # Sender-Datenmodell (inkl. homepage, customLogoBase64, isCustom)
-    │   └── radiomat_export.dart        # Export-/Import-Datenmodell mit schemaVersion (v3 inkl. customStations & stationOverrides)
+    │   └── radiomat_export.dart        # Export-/Import-Datenmodell mit schemaVersion (v4 inkl. customStations, stationOverrides, stationLogos, activeThemeId)
     ├── screens/
     │   └── home_screen.dart            # Haupt-Navigation (IndexedStack: Player, Senderliste, Einstellungen)
     ├── services/
@@ -53,22 +53,28 @@ radiomat/
     │   ├── notification_service.dart   # Zentraler Broadcast-Stream für MIB2-Benachrichtigungen (Erfolg, Info, Warnung, Fehler)
     │   ├── radio_browser_api.dart      # HTTP-Client für https://de1.api.radio-browser.info/json (kontextbezogene Suche, Länder, Pagination)
     │   ├── radio_player_service.dart   # Plattformübergreifender Audio-Player (media_kit) + erweiterter ICY-Parser
-    │   └── settings_service.dart       # Persistente Einstellungen (PlayerDisplayConfig für Header-Anzeigefelder)
+    │   └── settings_service.dart       # Persistente Einstellungen (PlayerDisplayConfig + aktives Theme)
     └── themes/
         ├── radiomat_theme.dart         # Abstrakte Basisklasse für alle Cockpit-Themes
         ├── theme_registry.dart         # Zentrale Registry zur Anmeldung & Auswahl von Themes
-        └── mib2/                       # Referenz-Theme: VW Discover Media (MIB2 / MIB2.5)
-            ├── mib2_theme.dart         # Theme-Definition & ThemeData-Builder
-            ├── mib2_radio_player_view.dart   # Hauptansicht (Vollbild-Skalierung, konfigurierbare Header-Felder, Pfeiltasten, Long-Press, Swipe zwischen Seiten)
-            ├── mib2_favorites_grid.dart      # Dynamisch über volle Fensterbreite skalierte 6er-Favoriten-Kachelreihe
-            ├── mib2_pagination_dots.dart     # Dynamisch skalierte Seiten-Indikatoren
-            ├── mib2_bottom_bar.dart          # Animiert aufklappbare untere Navigationsleiste (Webradio/Band-Dummy, Senderliste, Setup)
-            ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, Logo-Resolver mit Platten-Cache, Website-/Icy-Quellen, BoxFit.cover)
-            ├── mib2_station_list_view.dart   # Einstiegsmenü (Eigene/Land/Kategorie), kontextbezogene Suche ("Suche"), Länderflaggen, alle Länder/Bundesländer, Lazy Loading
-            ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 500x500 PNG Base64-Skalierung)
-            ├── mib2_logo_search_dialog.dart  # Online-Logosuche (Sender-Website, radio-browser, Wikimedia) mit Auswahlraster
-            ├── mib2_notification.dart        # VW-artiges Benachrichtigungs-Overlay (Einschweben von oben, animierte Linie, Warteschlange)
-            └── mib2_settings_view.dart       # Einstellungen mit linker Kategorie-Leiste (Gruppen: Darstellung, Inhalte, Sicherung) und Inhalt rechts; auf schmalen Screens erst eine Kategorie-Übersicht, Seiten öffnen per Antippen
+        ├── player_actions.dart         # Themeübergreifende Favoriten-, Anzeige- und Bearbeiten-Logik
+        ├── mib2/                       # Theme 1: Discover Media / MIB 2
+        │   ├── mib2_theme.dart         # Theme-Definition & ThemeData-Builder
+        │   ├── mib2_radio_player_view.dart   # Hauptansicht (Vollbild-Skalierung, konfigurierbare Header-Felder, Pfeiltasten, Long-Press, Swipe zwischen Seiten)
+        │   ├── mib2_favorites_grid.dart      # Dynamisch über volle Fensterbreite skalierte 6er-Favoriten-Kachelreihe
+        │   ├── mib2_pagination_dots.dart     # Dynamisch skalierte Seiten-Indikatoren
+        │   ├── mib2_bottom_bar.dart          # Animiert aufklappbare untere Navigationsleiste (Webradio/Band-Dummy, Senderliste, Setup)
+        │   ├── mib2_station_logo.dart        # Hybrid-Logo-Darstellung (Base64, Logo-Resolver mit Platten-Cache, Website-/Icy-Quellen, BoxFit.cover)
+        │   ├── mib2_station_list_view.dart   # Einstiegsmenü (Eigene/Land/Kategorie), kontextbezogene Suche ("Suche"), Länderflaggen, alle Länder/Bundesländer, Lazy Loading
+        │   ├── mib2_custom_station_dialog.dart # Dialog zum Anlegen/Bearbeiten eigener Sender (inkl. 500x500 PNG Base64-Skalierung)
+        │   ├── mib2_logo_search_dialog.dart  # Online-Logosuche (Sender-Website, radio-browser, Wikimedia) mit Auswahlraster
+        │   ├── mib2_notification.dart        # VW-artiges Benachrichtigungs-Overlay (Einschweben von oben, animierte Linie, Warteschlange)
+        │   └── mib2_settings_view.dart       # Einstellungen mit linker Kategorie-Leiste (Gruppen: Darstellung, Inhalte, Sicherung) und Inhalt rechts; auf schmalen Screens erst eine Kategorie-Übersicht, Seiten öffnen per Antippen
+        └── rns315/                     # Theme 2: RNS 315 / RCD 315
+            ├── rns315_theme.dart              # Theme-Definition & ThemeData-Builder
+            ├── rns315_radio_player_view.dart  # Hauptansicht mit zentraler 3-Zeilen-Anzeige und Favoriten-Halbkreis
+            ├── rns315_arc_favorites.dart      # Sechs kreisrunde Senderlogos auf einem Halbkreis (leere Plätze zeigen Nummern)
+            └── rns315_bottom_bar.dart         # Untere Leiste: zwei 9-px-Knöpfe („Senderliste“, „Setup“) und „Webradio“, ohne Icons
 ```
 
 ---
@@ -85,15 +91,22 @@ Die Farbsteuerung ist global und themenübergreifend in `lib/models/ambient_colo
 
 ### 3.2 Modulare Theme-Engine (`RadiomatTheme` & `ThemeRegistry`)
 Neue Fahrzeug-Cockpits werden unter `lib/themes/<theme_id>/` angelegt und erben von `RadiomatTheme` (`lib/themes/radiomat_theme.dart`):
-- `id`: Eindeutige Theme-Kennung (z. B. `'mib2'`).
+- `id`: Eindeutige Theme-Kennung (`'mib2'`, `'rns315'`).
 - `displayName` & `description`: Metadaten für die Theme-Auswahl.
 - `buildThemeData(AmbientColors ambientColors)`: Erzeugt das `ThemeData` dynamisch auf Basis der aktuellen Ambientefarben.
 - `backgroundColor`, `primaryTextColor`, `secondaryTextColor`, `fontFamily`: Basis-Layout-Eigenschaften.
-- Registrierung erfolgt zentral in `ThemeRegistry` (`lib/themes/theme_registry.dart`).
+- Registrierung erfolgt zentral in `ThemeRegistry` (`lib/themes/theme_registry.dart`); `ThemeRegistry.resolve(id)` fällt bei unbekannten IDs auf das Standard-Theme zurück.
 
-### 3.3 Vollbild- & Desktop-Skalierung (MIB2)
-- Alle MIB2-Komponenten (`Mib2RadioPlayerView`, `Mib2FavoritesGrid`, `Mib2PaginationDots`, `Mib2BottomBar`) skalieren dynamisch über `LayoutBuilder` und `MediaQuery.sizeOf(context)` ohne künstliche `maxWidth`-Begrenzung.
-- Die 6 Favoriten-Kacheln nutzen die gesamte verfügbare Fensterbreite und -höhe proportional (mit Schutz gegen vertikales/horizontales Überlaufen auf kleinen Smartphone-Screens). Im Querformat stehen alle sechs nebeneinander; im Hochformat werden sie in zwei Reihen mit je drei Kacheln untereinander angeordnet.
+**Verfügbare Themes:**
+- **Discover Media / MIB 2** (`mib2`): Referenz-Theme mit sechs rechteckigen Favoriten-Kacheln, Kopfzeile mit Pfeiltasten und animierter Icon-Leiste.
+- **RNS 315 / RCD 315** (`rns315`): klassisches VW-Radio. Sechs kreisrunde Senderlogos liegen auf einem Halbkreis um die zentrale 3-Zeilen-Anzeige; leere Plätze zeigen ihre Nummer. Unten zwei gleich gestaltete, 9 px abgerundete Knöpfe „Senderliste“ und „Setup“ ohne Icons, dazwischen die Beschriftung „Webradio“. Die Seiten wechseln per Wischen oder über die Pagination-Punkte am unteren Rand.
+
+**Aktives Theme:** `SettingsService.activeThemeId` (SharedPreferences-Schlüssel `radiomat_active_theme_id`) hält die Auswahl. `main.dart` baut das `ThemeData` daraus, `HomeScreen` wählt die passende Player-Ansicht. Umgeschaltet wird im Setup unter **Darstellung › Theme**; die ID wandert als `activeThemeId` ins `.radiomat`-Backup und wird beim Import wiederhergestellt.
+
+### 3.3 Vollbild- & Desktop-Skalierung
+- Alle Komponenten beider Themes skalieren dynamisch über `LayoutBuilder` und `MediaQuery.sizeOf(context)` ohne künstliche `maxWidth`-Begrenzung.
+- **MIB2**: Die 6 Favoriten-Kacheln nutzen die gesamte verfügbare Fensterbreite und -höhe proportional (mit Schutz gegen Überlaufen auf kleinen Smartphone-Screens). Im Querformat stehen alle sechs nebeneinander; im Hochformat werden sie in zwei Reihen mit je drei Kacheln untereinander angeordnet.
+- **RNS 315**: Die sechs Kreise werden über eine Ellipse (`rx`/`ry` aus der verfügbaren Fläche) auf den Winkeln 160°, 132°, 104°, 76°, 48° und 20° positioniert. Der Durchmesser skaliert mit `min(Breite, Höhe)` und ist auf 34–118 px begrenzt. Die zentrale Anzeige sitzt unterhalb der mittleren Kreise und wird bei sehr schmalen Fenstern automatisch verkleinert.
 
 ---
 
@@ -187,8 +200,9 @@ Dateien mit der Endung `.radiomat` enthalten strukturiertes JSON (UTF-8). Der Ex
   - **Radio-Player**: Vollbild-Skalierung ohne Breitenbegrenzung, responsives Favoriten-Raster (Querformat 6×1, Hochformat zwei Reihen mit je drei Kacheln), frei konfigurierbare 3-zeilige Header-Anzeige, erweiterter ICY-Parser (`-`, `–`, `|`, `/`), funktionale `<` / `>`-Pfeiltasten zum Durchschalten der Favoriten über alle Seiten hinweg, horizontales Wischen (Swipe) zwischen den Favoriten-Seiten, Speichern des laufenden Senders per **Long-Press** auf leeren Slot (mit visuellem Flash in Farbe 1), Long-Press auf belegten Slot öffnet Dialog mit „Überschreiben“ oder „Löschen“ (einzelnes Löschen), Löschen aller Favoriten über das **Setup** („Alle Favoriten löschen“ mit bildschirmfüllender, rot pulsierender Bestätigung), **Stop durch erneutes Tippen auf die aktive Sender-Kachel** (die Kachel wird dabei abgewählt und der Sender aus dem Player entfernt; erneuter Tipp startet ihn wieder).
   - **Senderliste**: Einstieg mit drei großen Einträgen „Eigene Sender“, „Sender nach Land sortiert“ und „Sender nach Kategorie sortiert“ (kein Umschalt-Button zwischen Ländern und Kategorien mehr). Schlichtes Suchfeld (**"Suche"**) mit **kontextbezogener Suche** (auf oberster Ebene global, innerhalb einer Kategorie/Region/Bundesland/Eigene Sender ausschließlich dort), `+`-Button für eigene Sender (inkl. modifizierter Datenbank-Sender mit Badge „Modifizierter Sender“), alle Länder von `radio-browser.info` (`/json/countries`, Deutschland mit 16 Bundesländern), **Länderflaggen** über `country_flags`, Navigationslisten ohne Ordner-Icons und mit größeren Zeilen, **Sortiermenü je Liste** (Alphabet A–Z/Z–A, Senderanzahl auf-/absteigend; Länder zusätzlich „Deutschland zuerst“, Eigene Sender zusätzlich „Eigene/Modifizierte zuerst“), Lazy-Loading-Pagination, **mehrstufiger Logo-Resolver** (Platten-Cache, radio-browser-Favicon, Website-`og:image`/`apple-touch-icon`/Manifest, ICY-Header, HTTPS/HTTP-Wechsel, Domain-Fallback, Base64-Unterstützung), **Größen-Check ab 160px** (zu kleine Favicons werden übersprungen, um unscharfe Hochskalierungen zu vermeiden), **BoxFit.cover** sorgt für konsistente quadratische Darstellung (runde Logos füllen die Fläche aus, kein „drum herum stehen“), Sofort-Wiedergabe beim Antippen. Bundesländer bleiben mangels verfügbarer Flaggen-/Icon-Datenquelle textbasiert.
   - **Untere Navigationsleiste**: Links „Webradio“ (Dummy-Eintrag ohne Aktion, im aufgeklappten Zustand mit „Band“ darüber) und „Senderliste“, rechts „Setup“ (Einstellungen). Keine Play/Pause/Stop-Buttons mehr. Beschriftungen und Icons sind immer weiß, stehen in einheitlicher, größerer Schrift über den Icons und auf einer gemeinsamen Höhe. Standardmäßig eingeklappt (nur Icons); bei Mausbewegung im Fenster bzw. Touch-Eingaben wächst sie animiert (0,5 s) inklusive Beschriftungen und fährt nach **3 Sekunden Inaktivität** wieder auf die reine Icon-Darstellung zurück. Bei sehr schmalen Fenstern und großer Systemschrift werden die Inhalte proportional herunterskaliert, statt überzulaufen.
+  - **Cockpit-Themes**: Im Setup unter **Darstellung › Theme** lässt sich zwischen **Discover Media / MIB 2** und **RNS 315 / RCD 315** umschalten. Die Auswahl wird gespeichert, sofort angewendet und im Backup mitgeführt.
   - **Benachrichtigungen**: VW-artige Overlay-Meldungen schweben von oben herein. Kurz vor dem Ende der Einblendung wächst am unteren Rand mittig eine Linie in beide Richtungen; Icon und Linie wechseln je Typ zwischen Hellgrün (Haken, Erfolg), Weiß (Info), Gelb (Warnung) und Rot (Fehler/Stream-Abbruch). Meldungen werden nacheinander abgearbeitet, schließen nach vier Sekunden automatisch und lassen sich per Tipp ausblenden. Ausgelöst u. a. beim Speichern/Löschen von Favoriten, beim Anlegen/Bearbeiten/Löschen eigener Sender, bei Export/Import des Backups sowie bei Stream-Abbrüchen.
-  - **Einstellungen (Setup)**: Zweigeteiltes Layout wie im Fahrzeug-Display. Links eine dunkle, in Gruppen gegliederte Kategorie-Leiste (**Darstellung** mit Farben und Anzeigereihenfolge, **Inhalte** mit Eigenen Sendern und Favoriten-Seiten, **Sicherung** mit Backup); der aktive Reiter ist nur leicht aufgehellt. Rechts erscheint die jeweilige Seite mit schlichten, flachen und leicht abgerundeten (9 px) Bedienflächen in neutralem Dunkelgrau (leicht heller als der Hintergrund), heller Schrift und einer dezenten Aufhellung beim Hover bzw. Drücken. Auf schmalen Bildschirmen erscheint zunächst nur eine Kategorie-Übersicht aus denselben grauen, leicht abgerundeten Flächen mit Icon, Titel und Untertitel; die jeweilige Seite öffnet sich erst per Antippen, der Zurück-Pfeil führt zur Übersicht bzw. zum Player. Inhalte: Live-Ambientebeleuchtung (Standard-Presets, eigene Custom-Presets speichern/löschen, Color-Picker mit Hex-Eingabe), **Player-Anzeige**-Konfiguration, Verwaltung **Eigener Sender**, Favoriten-Seiten mit `− Seite entfernen`, mittiger Anzeige `x / 18` und `+ Seite hinzufügen` sowie darunter „Alle Favoriten löschen“ mit einer bildschirmfüllenden, rot pulsierenden Sicherheitsabfrage („Ja, ich bin sicher!“ / „Nein, abbrechen!“) und vollständiger `.radiomat` Export & Import.
+  - **Einstellungen (Setup)**: Zweigeteiltes Layout wie im Fahrzeug-Display. Links eine dunkle, in Gruppen gegliederte Kategorie-Leiste (**Darstellung** mit Theme, Farben und Anzeigereihenfolge, **Inhalte** mit Eigenen Sendern und Favoriten-Seiten, **Sicherung** mit Backup); der aktive Reiter ist nur leicht aufgehellt. Rechts erscheint die jeweilige Seite mit schlichten, flachen und leicht abgerundeten (9 px) Bedienflächen in neutralem Dunkelgrau (leicht heller als der Hintergrund), heller Schrift und einer dezenten Aufhellung beim Hover bzw. Drücken. Auf schmalen Bildschirmen erscheint zunächst nur eine Kategorie-Übersicht aus denselben grauen, leicht abgerundeten Flächen mit Icon, Titel und Untertitel; die jeweilige Seite öffnet sich erst per Antippen, der Zurück-Pfeil führt zur Übersicht bzw. zum Player. Inhalte: Theme-Auswahl mit Beschreibung, Live-Ambientebeleuchtung (Standard-Presets, eigene Custom-Presets speichern/löschen, Color-Picker mit Hex-Eingabe), **Player-Anzeige**-Konfiguration, Verwaltung **Eigener Sender**, Favoriten-Seiten mit `− Seite entfernen`, mittiger Anzeige `x / 18` und `+ Seite hinzufügen` sowie darunter „Alle Favoriten löschen“ mit einer bildschirmfüllenden, rot pulsierenden Sicherheitsabfrage („Ja, ich bin sicher!“ / „Nein, abbrechen!“) und vollständiger `.radiomat` Export & Import.
 
 ### 7.1 Logo-Richtlinien & Auflösung
 - **Eigene Sender**: Lokale Bilder werden auf **500x500 px** PNG herunterskaliert und als Base64 gespeichert (Mindestauflösung, keine niedrigen Auflösungen erlaubt).

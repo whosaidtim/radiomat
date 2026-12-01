@@ -11,22 +11,26 @@ import '../../services/export_import_service.dart';
 import '../../services/logo_cache_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/settings_service.dart';
+import '../radiomat_theme.dart';
+import '../theme_registry.dart';
 import 'mib2_custom_station_dialog.dart';
 import 'mib2_station_logo.dart';
 
 /// Schlichte, dunkle Bedienflächen: nur leicht heller als der Hintergrund
 /// (#1A1A1A), ohne Farbstich und ohne Rundung.
+const Color _settingsBackground = Color(0xFF1A1A1A);
 const Color _tileBase = Color(0xFF262626);
 const Color _tileInk = Color(0xFFEDEDED);
 const Color _tileInkSoft = Color(0xFFB4B4B4);
 const BorderRadius _tileRadius = BorderRadius.all(Radius.circular(9));
 
 /// Einzelne Kategorie innerhalb der Einstellungen.
-enum _SettingsPage { colors, display, customStations, favorites, backup }
+enum _SettingsPage { colors, theme, display, customStations, favorites, backup }
 
 extension on _SettingsPage {
   String get title => switch (this) {
     _SettingsPage.colors => 'Farben',
+    _SettingsPage.theme => 'Theme',
     _SettingsPage.display => 'Anzeigereihenfolge',
     _SettingsPage.customStations => 'Eigene Sender',
     _SettingsPage.favorites => 'Favoriten-Seiten',
@@ -35,6 +39,7 @@ extension on _SettingsPage {
 
   String get subtitle => switch (this) {
     _SettingsPage.colors => 'Ambientebeleuchtung, Presets & Color-Picker',
+    _SettingsPage.theme => 'Cockpit-Oberfläche auswählen',
     _SettingsPage.display => 'Zeilen der Player-Anzeige',
     _SettingsPage.customStations => 'Anlegen, bearbeiten, löschen',
     _SettingsPage.favorites => 'Seitenanzahl & alle Favoriten löschen',
@@ -42,13 +47,16 @@ extension on _SettingsPage {
   };
 
   String get group => switch (this) {
-    _SettingsPage.colors || _SettingsPage.display => 'Darstellung',
+    _SettingsPage.colors ||
+    _SettingsPage.theme ||
+    _SettingsPage.display => 'Darstellung',
     _SettingsPage.customStations || _SettingsPage.favorites => 'Inhalte',
     _SettingsPage.backup => 'Sicherung',
   };
 
   IconData get icon => switch (this) {
     _SettingsPage.colors => Icons.palette_outlined,
+    _SettingsPage.theme => Icons.dashboard_customize_outlined,
     _SettingsPage.display => Icons.format_list_bulleted_rounded,
     _SettingsPage.customStations => Icons.radio_rounded,
     _SettingsPage.favorites => Icons.grid_view_rounded,
@@ -148,29 +156,34 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
       ),
     );
 
-    return Column(
-      children: [
-        _buildHeader(context, primary),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Auf schmalen Bildschirmen erscheint zuerst nur die
-              // Kategorie-Übersicht; der Inhalt öffnet sich per Antippen.
-              if (constraints.maxWidth < 720) {
-                return _compactContentVisible
-                    ? currentPage
-                    : _buildCompactOverview(context);
-              }
-              return Row(
-                children: [
-                  SizedBox(width: 250, child: _buildSidebar(context)),
-                  Expanded(child: currentPage),
-                ],
-              );
-            },
+    return ColoredBox(
+      // Bewusst theme-unabhängig: das Setup sieht in jedem Cockpit gleich aus.
+      key: const Key('settings-background'),
+      color: _settingsBackground,
+      child: Column(
+        children: [
+          _buildHeader(context, primary),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Auf schmalen Bildschirmen erscheint zuerst nur die
+                // Kategorie-Übersicht; der Inhalt öffnet sich per Antippen.
+                if (constraints.maxWidth < 720) {
+                  return _compactContentVisible
+                      ? currentPage
+                      : _buildCompactOverview(context);
+                }
+                return Row(
+                  children: [
+                    SizedBox(width: 250, child: _buildSidebar(context)),
+                    Expanded(child: currentPage),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -315,6 +328,7 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
   ) {
     return switch (_page) {
       _SettingsPage.colors => _buildColorsPage(context, ambient),
+      _SettingsPage.theme => _buildThemePage(context, ambient, settings),
       _SettingsPage.display => _buildDisplayPage(context, ambient, settings),
       _SettingsPage.customStations => _buildCustomStationsPage(
         context,
@@ -413,6 +427,49 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                 ),
             ],
           ),
+        ],
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Theme
+  // ---------------------------------------------------------------------------
+
+  Widget _buildThemePage(
+    BuildContext context,
+    AmbientProvider ambient,
+    SettingsService settings,
+  ) {
+    final themes = ThemeRegistry.all;
+    return ListView(
+      padding: _pagePadding(context),
+      children: [
+        _SectionTitle('Cockpit-Theme', accentColor: ambient.colors.primary),
+        const SizedBox(height: 6),
+        const _Caption(
+          'Wähle die Oberfläche für den Player. Senderliste, Setup und deine '
+          'Favoriten bleiben beim Wechsel erhalten.',
+        ),
+        const SizedBox(height: 12),
+        for (final theme in themes) ...[
+          _ThemeTile(
+            theme: theme,
+            isActive: theme.id == settings.activeThemeId,
+            accentColor: ambient.colors.primary,
+            onTap: () async {
+              if (theme.id == settings.activeThemeId) return;
+              await settings.setActiveTheme(theme.id);
+              if (context.mounted) {
+                context.read<NotificationService>().show(
+                  'Theme gewechselt',
+                  detail: '„${theme.displayName}“',
+                  type: RadiomatNotificationType.success,
+                );
+              }
+            },
+          ),
+          const SizedBox(height: 8),
         ],
       ],
     );
@@ -824,6 +881,7 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
       customStations: customStations.stations,
       stationOverrides: customStations.overrides,
       stationLogos: logoCache.logos,
+      activeThemeId: settings.activeThemeId,
       settings: {'displayConfig': settings.displayConfig.toJson()},
     );
     if (context.mounted) {
@@ -1551,6 +1609,84 @@ class _PresetTile extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Auswahlkachel für ein Cockpit-Theme mit Name, Beschreibung und
+/// Auswahlindikator.
+class _ThemeTile extends StatelessWidget {
+  final RadiomatTheme theme;
+  final bool isActive;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _ThemeTile({
+    required this.theme,
+    required this.isActive,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _PressableSurface(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white.withAlpha(18),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(
+              Icons.smart_display_rounded,
+              size: 21,
+              color: Colors.white.withAlpha(210),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  theme.displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _tileInk,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  theme.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _tileInkSoft,
+                    fontSize: 11.5,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Icon(
+            isActive
+                ? Icons.check_circle_rounded
+                : Icons.radio_button_unchecked_rounded,
+            size: 20,
+            color: isActive ? accentColor : Colors.white.withAlpha(90),
+          ),
         ],
       ),
     );

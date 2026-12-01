@@ -1,20 +1,17 @@
-import "../../services/custom_stations_service.dart";
-import "mib2_custom_station_dialog.dart";
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
+import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
-import '../../services/notification_service.dart';
 import '../../services/radio_player_service.dart';
 import '../../services/settings_service.dart';
-import '../mib2/mib2_favorites_grid.dart';
-import '../mib2/mib2_pagination_dots.dart';
-import '../mib2/mib2_bottom_bar.dart';
+import '../player_actions.dart';
+import 'mib2_bottom_bar.dart';
+import 'mib2_favorites_grid.dart';
+import 'mib2_pagination_dots.dart';
 
 /// Hauptansicht (Radio-Player) im MIB2-Stil.
 /// Dynamische Vollbild-Skalierung + frei konfigurierbare Header-Anzeigefelder.
@@ -54,248 +51,6 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     super.dispose();
   }
 
-  int? _findActiveSlotOnPage(
-    FavoritesService favorites,
-    int pageIdx,
-    RadioStation? currentStation,
-  ) {
-    if (currentStation == null || pageIdx >= favorites.pages.length) {
-      return null;
-    }
-    final slots = favorites.pages[pageIdx].slots;
-    for (int i = 0; i < slots.length; i++) {
-      if (slots[i].station?.stationUuid == currentStation.stationUuid) {
-        return i;
-      }
-    }
-    return null;
-  }
-
-  void _stepFavorite(int direction) {
-    final favorites = context.read<FavoritesService>();
-    final player = context.read<RadioPlayerService>();
-    final pages = favorites.pages;
-
-    final occupied = <({int page, int slot, RadioStation station})>[];
-    for (int p = 0; p < pages.length; p++) {
-      for (int s = 0; s < pages[p].slots.length; s++) {
-        final st = pages[p].slots[s].station;
-        if (st != null) {
-          occupied.add((page: p, slot: s, station: st));
-        }
-      }
-    }
-
-    if (occupied.isEmpty) {
-      final targetPage = (_currentPage + direction).clamp(0, pages.length - 1);
-      if (targetPage != _currentPage) {
-        _pageController.animateToPage(
-          targetPage,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeInOut,
-        );
-      }
-      return;
-    }
-
-    final currentUuid = player.currentStation?.stationUuid;
-    int currentIdx = occupied.indexWhere(
-      (item) => item.station.stationUuid == currentUuid,
-    );
-
-    int nextIdx;
-    if (currentIdx == -1) {
-      nextIdx = direction > 0 ? 0 : occupied.length - 1;
-    } else {
-      nextIdx = (currentIdx + direction) % occupied.length;
-      if (nextIdx < 0) nextIdx += occupied.length;
-    }
-
-    final target = occupied[nextIdx];
-    if (target.page != _currentPage) {
-      _pageController.animateToPage(
-        target.page,
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeInOut,
-      );
-    }
-    player.playStation(target.station);
-  }
-
-  Future<void> _saveCurrentToSlot(int pageIdx, int slotIndex) async {
-    final player = context.read<RadioPlayerService>();
-    final favorites = context.read<FavoritesService>();
-    final station = player.currentStation;
-
-    if (station == null) {
-      if (mounted) {
-        context.read<NotificationService>().show(
-          'Kein Sender aktiv',
-          detail: 'Starte zuerst einen Sender aus der Liste, um ihn per Long-Press zu speichern.',
-          type: RadiomatNotificationType.warning,
-        );
-      }
-      return;
-    }
-
-    await favorites.setFavorite(pageIdx, slotIndex, station);
-
-    _flashTimer?.cancel();
-    setState(() {
-      _flashPage = pageIdx;
-      _flashSlot = slotIndex;
-    });
-    _flashTimer = Timer(const Duration(milliseconds: 600), () {
-      if (mounted) {
-        setState(() {
-          _flashPage = null;
-          _flashSlot = null;
-        });
-      }
-    });
-
-    if (mounted) {
-      context.read<NotificationService>().show(
-        '„${station.name}“ gespeichert',
-        detail: 'Seite ${pageIdx + 1} · Platz ${slotIndex + 1}',
-        type: RadiomatNotificationType.success,
-      );
-    }
-  }
-
-  /// Dialog beim Long-Press auf einen bereits belegten Favoriten-Slot.
-  /// Bietet „Überschreiben“ (aktuellen Sender speichern) oder „Löschen“.
-  Future<void> _showSlotLongPressDialog(
-    int pageIdx,
-    int slotIndex,
-    RadioStation station,
-  ) async {
-    final ambient = context.read<AmbientProvider>();
-    final customStations = context.read<CustomStationsService>();
-    final favorites = context.read<FavoritesService>();
-    final action = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF222222),
-        title: Text(
-          '„${customStations.effectiveName(station)}“',
-          style: const TextStyle(color: Colors.white),
-        ),
-        content: const Text(
-          'Was möchtest du mit diesem Favoriten tun?',
-          style: TextStyle(color: Colors.white70),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'cancel'),
-            child: const Text('Abbrechen'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'edit'),
-            child: Text(
-              'Bearbeiten',
-              style: TextStyle(
-                color: ambient.colors.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'delete'),
-            child: Text(
-              'Löschen',
-              style: TextStyle(
-                color: Colors.redAccent,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'overwrite'),
-            child: Text(
-              'Überschreiben',
-              style: TextStyle(
-                color: ambient.colors.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) return;
-
-    if (action == 'edit') {
-      // Beim erneuten Bearbeiten immer den aktuellen Stand verwenden:
-      // Eigene Sender werden direkt aktualisiert, API-Sender als Override
-      // gespeichert – jeweils mit allen zuvor gesetzten Custom-Werten.
-      final ownStation = customStations.getCustomStation(station.stationUuid);
-      final base = ownStation ?? customStations.mergeOverride(station);
-      final result = await showCustomStationDialog(
-        context,
-        accentColor: ambient.colors.primary,
-        existing: base,
-      );
-      if (result != null) {
-        if (ownStation != null) {
-          await customStations.updateStation(result);
-        } else {
-          await customStations.setOverride(result);
-        }
-        if (mounted) {
-          context.read<NotificationService>().show(
-            ownStation != null
-                ? 'Sender aktualisiert'
-                : 'Überschreibung gespeichert',
-            detail: '„${result.name}“',
-            type: RadiomatNotificationType.success,
-          );
-        }
-      }
-    } else if (action == 'delete') {
-      final stationName = customStations.effectiveName(station);
-      await favorites.removeFavorite(pageIdx, slotIndex);
-      if (mounted) {
-        context.read<NotificationService>().show(
-          'Favorit gelöscht',
-          detail: '„$stationName“',
-          type: RadiomatNotificationType.success,
-        );
-      }
-    } else if (action == 'overwrite') {
-      await _saveCurrentToSlot(pageIdx, slotIndex);
-    }
-  }
-
-  /// Löst das gewünschte Anzeige-Feld strikt nach Nutzerwahl auf.
-  /// Wenn für Titel/Interpret noch keine ICY-Daten vorliegen, rutscht NICHT das Land nach.
-  String _resolveField(
-    PlayerDisplayField field,
-    RadioStation station,
-    RadioPlayerService player,
-    CustomStationsService customStations,
-  ) {
-    switch (field) {
-      case PlayerDisplayField.stationName:
-        return customStations.effectiveName(station);
-      case PlayerDisplayField.title:
-        return player.track ?? '';
-      case PlayerDisplayField.artist:
-        return player.artist ?? '';
-      case PlayerDisplayField.country:
-        return [
-          station.country,
-          station.state,
-        ].where((s) => s.isNotEmpty).join(' · ');
-      case PlayerDisplayField.none:
-        return '';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final ambient = context.watch<AmbientProvider>();
@@ -331,19 +86,19 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
         sub1Text = 'Stream nicht erreichbar';
         sub2Text = '';
       } else {
-        mainText = _resolveField(
+        mainText = RadiomatPlayerActions.resolveField(
           displayConfig.mainLine,
           currentStation,
           player,
           customStations,
         );
-        sub1Text = _resolveField(
+        sub1Text = RadiomatPlayerActions.resolveField(
           displayConfig.subLine1,
           currentStation,
           player,
           customStations,
         );
-        sub2Text = _resolveField(
+        sub2Text = RadiomatPlayerActions.resolveField(
           displayConfig.subLine2,
           currentStation,
           player,
@@ -370,7 +125,12 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                     icon: Icon(Icons.chevron_left_rounded, size: arrowSize),
                     color: Colors.white70,
                     tooltip: 'Vorheriger Sender',
-                    onPressed: () => _stepFavorite(-1),
+                    onPressed: () => RadiomatPlayerActions.stepFavorite(
+                      context: context,
+                      pageController: _pageController,
+                      currentPage: _currentPage,
+                      direction: -1,
+                    ),
                   ),
                   Expanded(
                     child: Text(
@@ -389,7 +149,12 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                     icon: Icon(Icons.chevron_right_rounded, size: arrowSize),
                     color: Colors.white70,
                     tooltip: 'Nächster Sender',
-                    onPressed: () => _stepFavorite(1),
+                    onPressed: () => RadiomatPlayerActions.stepFavorite(
+                      context: context,
+                      pageController: _pageController,
+                      currentPage: _currentPage,
+                      direction: 1,
+                    ),
                   ),
                 ],
               ),
@@ -461,7 +226,7 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                 });
               },
               itemBuilder: (context, pageIdx) {
-                final activeSlot = _findActiveSlotOnPage(
+                final activeSlot = RadiomatPlayerActions.findActiveSlotOnPage(
                   favorites,
                   pageIdx,
                   currentStation,
@@ -495,9 +260,33 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
                     onSlotLongPress: (slotIndex) async {
                       final slot = favorites.pages[pageIdx].slots[slotIndex];
                       if (slot.isEmpty) {
-                        await _saveCurrentToSlot(pageIdx, slotIndex);
+                        final saved =
+                            await RadiomatPlayerActions.saveCurrentToSlot(
+                              context,
+                              pageIdx,
+                              slotIndex,
+                            );
+                        if (saved && mounted) {
+                          _flashTimer?.cancel();
+                          setState(() {
+                            _flashPage = pageIdx;
+                            _flashSlot = slotIndex;
+                          });
+                          _flashTimer = Timer(
+                            const Duration(milliseconds: 600),
+                            () {
+                              if (mounted) {
+                                setState(() {
+                                  _flashPage = null;
+                                  _flashSlot = null;
+                                });
+                              }
+                            },
+                          );
+                        }
                       } else {
-                        await _showSlotLongPressDialog(
+                        await RadiomatPlayerActions.showSlotLongPressDialog(
+                          context,
                           pageIdx,
                           slotIndex,
                           slot.station!,

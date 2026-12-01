@@ -9,11 +9,12 @@ class Mib2Theme extends RadiomatTheme {
   String get id => 'mib2';
 
   @override
-  String get displayName => 'VW Discover Media (MIB2)';
+  String get displayName => 'Discover Media / MIB 2';
 
   @override
   String get description =>
-      'Referenz-Theme im Stil des VW Discover Media MIB2/MIB2.5 Infotainment-Systems.';
+      'Referenz-Theme im Stil des VW Discover Media MIB2/MIB2.5 '
+      'Infotainment-Systems mit sechs Favoriten-Kacheln pro Seite.';
 
   @override
   Color get backgroundColor => const Color(0xFF1A1A1A);

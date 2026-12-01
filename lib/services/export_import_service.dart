@@ -11,6 +11,7 @@ import 'favorites_service.dart';
 import 'logo_cache_service.dart';
 import 'settings_service.dart';
 import 'file_writer_io.dart';
+import '../themes/theme_registry.dart';
 
 /// Service für den Export und Import von .radiomat-Dateien.
 class ExportImportService {
@@ -142,6 +143,10 @@ class ExportImportService {
           data.settings['displayConfig'] as Map<String, dynamic>,
         ),
       );
+    }
+    if (settingsService != null &&
+        ThemeRegistry.get(data.activeThemeId) != null) {
+      await settingsService.setActiveTheme(data.activeThemeId);
     }
   }
 }

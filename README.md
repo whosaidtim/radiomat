@@ -16,7 +16,8 @@
 
 <p align="center">
   <sub>Player-Ansicht im Stil des VW Discover Media (MIB2) – sechs Favoriten-Kacheln pro Seite,
-  Ambientebeleuchtung und animierte Navigationsleiste.</sub>
+  Ambientebeleuchtung und animierte Navigationsleiste. Alternativ im RNS-315-Stil mit
+  halbkreisförmig angeordneten Senderlogos.</sub>
 </p>
 
 ---
@@ -24,9 +25,9 @@
 ## 🚗 Was ist Radiomat?
 
 Radiomat bringt Webradio in ein klassisches Fahrzeug-Infotainment-Cockpit. Statt einer
-gewöhnlichen Senderliste gibt es große, touchfreundliche Favoriten-Kacheln, eine dezente
-Ambientebeleuchtung und eine aufklappende Navigationsleiste – angelehnt an das VW Discover
-Media (MIB2/MIB2.5).
+gewöhnlichen Senderliste gibt es große, touchfreundliche Favoriten, eine dezente
+Ambientebeleuchtung und eine aufklappende Navigationsleiste – wahlweise im Stil des
+VW Discover Media (MIB2/MIB2.5) oder des klassischen RNS 315 / RCD 315.
 
 Die App verbindet sich mit der freien [radio-browser.info](https://www.radio-browser.info/)-API,
 durchsucht tausende Sender nach Land, Region oder Genre und spielt die Streams direkt über
@@ -99,6 +100,23 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
   Haken in Hellgrün (Erfolg), Info in Weiß, Ausrufezeichen in Gelb (Warnung) oder Rot
   (Fehler/Stream-Abbruch). Mehrere Meldungen werden nacheinander angezeigt.
 
+### 🎨 Cockpit-Themes
+
+Radiomat bringt zwei umschaltbare Oberflächen mit, die dieselben Favoriten, Sender und
+Einstellungen nutzen:
+
+- **Discover Media / MIB 2** – sechs große Favoriten-Kacheln pro Seite, frei
+  konfigurierbare Kopfzeile und animierte Navigationsleiste mit Icons.
+- **RNS 315 / RCD 315** – sechs kreisrunde Senderlogos auf einem Halbkreis um die
+  zentrale Player-Anzeige. Belegte Plätze zeigen das Logo, freie Plätze die Platznummer.
+  Unten liegen zwei gleich gestaltete, 9 px abgerundete Knöpfe **Senderliste** und
+  **Setup** ohne Icons, dazwischen die Beschriftung **Webradio**. Die Seiten wechseln
+  per Wischen oder über die Pagination-Punkte am unteren Rand.
+- **Umschalten** im Setup unter **Darstellung › Theme**. Die Auswahl wird gespeichert und
+  wandert ins `.radiomat`-Backup.
+- Die drei Anzeigezeilen (Hauptzeile, Unterzeile 1, Unterzeile 2) gelten in beiden Themes
+  und werden weiterhin unter **Anzeigereihenfolge** belegt.
+
 ### 📻 Senderliste & Suche
 
 - Drei große Einstiege: **Eigene Sender**, **Sender nach Land sortiert** und
@@ -156,7 +174,8 @@ neutralem Dunkelgrau (leicht heller als der Hintergrund). Auf schmalen
 Bildschirmen erscheint zuerst nur eine moderne, dunkel eingefärbte Kategorie-Übersicht;
 die Seite öffnet sich erst per Antippen.
 
-- **Darstellung** – **Farben** (Ambientebeleuchtung, Presets, Color-Picker) und
+- **Darstellung** – **Farben** (Ambientebeleuchtung, Presets, Color-Picker),
+  **Theme** (Discover Media / MIB 2 oder RNS 315 / RCD 315) und
   **Anzeigereihenfolge** (die drei Zeilen der Player-Anzeige)
 - **Inhalte** – **Eigene Sender** (anlegen, bearbeiten, löschen) und **Favoriten**
   (Seitenanzahl mit `−` / `+`, Anzeige `x / 18` und „Alle Favoriten löschen“ mit rot
@@ -181,7 +200,7 @@ Der Export erzeugt eine `.radiomat`-Datei (JSON, UTF-8) mit:
 - allen Favoriten-Seiten und Slots
 - eigenen Sendern und Sender-Überschreibungen
 - automatisch aufgelösten Senderlogos (Base64)
-- Player-Anzeige und weiteren Einstellungen
+- dem aktiven Cockpit-Theme, der Player-Anzeige und weiteren Einstellungen
 
 Der Import stellt diesen Stand auf einem anderen Gerät oder nach einer Neuinstallation
 wieder her. Das Format ist abwärtskompatibel zu den früheren Schema-Versionen.
@@ -196,9 +215,10 @@ wieder her. Das Format ist abwärtskompatibel zu den früheren Schema-Versionen.
 | Sender stoppen | Aktive Kachel erneut antippen |
 | Favorit speichern | Long-Press auf einen leeren Slot |
 | Favorit überschreiben/löschen | Long-Press auf einen belegten Slot |
-| Favoriten-Seite wechseln | Pfeiltasten oder horizontal wischen |
+| Favoriten-Seite wechseln | Pfeiltasten, Wischen oder Pagination-Punkte |
 | Navigationsleiste aufklappen | Mausbewegung oder Touch-Eingabe |
 | Einstellungen öffnen | „Setup“ in der unteren Leiste |
+| Cockpit-Theme wechseln | Setup › Darstellung › Theme |
 | Sender bearbeiten | Stift-Symbol in der Senderliste |
 | Logo ersetzen | „Online suchen“ oder lokales Bild im Bearbeiten-Dialog |
 | Alle Favoriten löschen | Setup › Favoriten-Seiten › rote Sicherheitsabfrage bestätigen |
@@ -217,7 +237,9 @@ lib/
 ├── screens/       # Hauptnavigation (Player, Senderliste, Setup)
 ├── services/      # API, Audio, Favoriten, Logos, Einstellungen, Backup
 └── themes/
-    └── mib2/      # Referenz-Theme: VW Discover Media (MIB2/MIB2.5)
+    ├── player_actions.dart  # Gemeinsame Favoriten- und Anzeige-Logik
+    ├── mib2/                # Discover Media / MIB 2 (Referenz-Theme)
+    └── rns315/              # RNS 315 / RCD 315 mit Favoriten-Halbkreis
 ```
 
 **Verwendete Pakete**

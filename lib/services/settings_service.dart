@@ -87,16 +87,31 @@ class PlayerDisplayConfig {
   }
 }
 
-/// Verwaltet App-Einstellungen wie die konfigurierbare Player-Anzeige.
+/// Verwaltet App-Einstellungen wie die konfigurierbare Player-Anzeige
+/// und das aktive Cockpit-Theme.
 class SettingsService extends ChangeNotifier {
   static const String _prefsKeyDisplay = 'radiomat_player_display_config';
+  static const String _prefsKeyTheme = 'radiomat_active_theme_id';
 
   PlayerDisplayConfig _displayConfig = const PlayerDisplayConfig();
 
   PlayerDisplayConfig get displayConfig => _displayConfig;
 
+  /// ID des aktiven Themes (z. B. `'mib2'` oder `'rns315'`).
+  String _activeThemeId = 'mib2';
+
+  String get activeThemeId => _activeThemeId;
+
   SettingsService() {
     _load();
+  }
+
+  /// Wechselt das aktive Cockpit-Theme und speichert die Auswahl dauerhaft.
+  Future<void> setActiveTheme(String id) async {
+    if (id == _activeThemeId) return;
+    _activeThemeId = id;
+    await _saveTheme();
+    notifyListeners();
   }
 
   Future<void> setMainLine(PlayerDisplayField field) async {
@@ -135,14 +150,29 @@ class SettingsService extends ChangeNotifier {
     }
   }
 
+  Future<void> _saveTheme() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKeyTheme, _activeThemeId);
+    } catch (e) {
+      debugPrint('Theme-Speicherfehler: $e');
+    }
+  }
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final theme = prefs.getString(_prefsKeyTheme);
+      if (theme != null && theme.isNotEmpty) {
+        _activeThemeId = theme;
+      }
       final raw = prefs.getString(_prefsKeyDisplay);
       if (raw != null) {
         _displayConfig = PlayerDisplayConfig.fromJson(
           json.decode(raw) as Map<String, dynamic>,
         );
+      }
+      if (theme != null || raw != null) {
         notifyListeners();
       }
     } catch (e) {

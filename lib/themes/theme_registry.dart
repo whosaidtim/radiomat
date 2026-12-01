@@ -1,5 +1,6 @@
 import 'radiomat_theme.dart';
 import 'mib2/mib2_theme.dart';
+import 'rns315/rns315_theme.dart';
 
 /// Registry für alle verfügbaren Themes.
 /// Neue Themes werden hier registriert.
@@ -9,6 +10,7 @@ class ThemeRegistry {
   static void _ensureInitialized() {
     if (_themes.isEmpty) {
       register(Mib2Theme());
+      register(Rns315Theme());
     }
   }
 
@@ -39,5 +41,13 @@ class ThemeRegistry {
   static List<String> get ids {
     _ensureInitialized();
     return _themes.keys.toList();
+  }
+
+  /// Liefert das Theme zur ID oder das Standard-Theme, falls die ID
+  /// unbekannt ist (z. B. nach einem Import aus einer neueren Version).
+  static RadiomatTheme resolve(String? id) {
+    _ensureInitialized();
+    if (id == null) return defaultTheme;
+    return _themes[id] ?? defaultTheme;
   }
 }

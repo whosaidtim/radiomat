@@ -7,6 +7,7 @@ import 'package:radiomat/models/radio_station.dart';
 import 'package:radiomat/services/ambient_provider.dart';
 import 'package:radiomat/services/custom_stations_service.dart';
 import 'package:radiomat/services/favorites_service.dart';
+import 'package:radiomat/services/notification_service.dart';
 import 'package:radiomat/services/settings_service.dart';
 import 'package:radiomat/themes/mib2/mib2_settings_view.dart';
 
@@ -21,6 +22,7 @@ void main() {
     WidgetTester tester,
     Size size, {
     FavoritesService? favorites,
+    SettingsService? settings,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -30,9 +32,13 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => AmbientProvider()),
-          ChangeNotifierProvider(create: (_) => SettingsService()),
+          ChangeNotifierProvider.value(value: settings ?? SettingsService()),
           ChangeNotifierProvider(create: (_) => CustomStationsService()),
           ChangeNotifierProvider.value(value: favorites ?? FavoritesService()),
+          Provider<NotificationService>(
+            create: (_) => NotificationService(),
+            dispose: (_, service) => service.dispose(),
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: Mib2SettingsView())),
       ),
@@ -41,7 +47,18 @@ void main() {
   }
 
   Future<void> openCategory(WidgetTester tester, String label) async {
-    await tester.tap(find.text(label).first);
+    final finder = find.text(label);
+    // Auf sehr schmalen Bildschirmen liegt die Kategorie ggf. unterhalb des
+    // sichtbaren Bereichs der Übersichtsliste.
+    if (finder.evaluate().isEmpty) {
+      // Zurück an den Listenanfang und dann gezielt nach unten suchen.
+      final scrollable = find.byType(Scrollable).first;
+      await tester.drag(scrollable, const Offset(0, 600));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.scrollUntilVisible(finder, 160, scrollable: scrollable);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.tap(finder.first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull, reason: '$label überläuft');
   }
@@ -59,6 +76,7 @@ void main() {
     await pumpSettings(tester, const Size(360, 640));
     expect(tester.takeException(), isNull);
     expect(find.text('Farben'), findsOneWidget);
+    expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Anzeigereihenfolge'), findsOneWidget);
     expect(find.text('Eigene Sender'), findsOneWidget);
     expect(find.text('Favoriten-Seiten'), findsOneWidget);
@@ -161,5 +179,43 @@ void main() {
 
     await openCategory(tester, 'Farben');
     expect(find.text('Ambientebeleuchtung'), findsOneWidget);
+  });
+  testWidgets('Setup-Hintergrund bleibt theme-übergreifend identisch', (
+    tester,
+  ) async {
+    final settings = SettingsService();
+    await pumpSettings(tester, const Size(480, 720), settings: settings);
+
+    ColoredBox background() =>
+        tester.widget<ColoredBox>(find.byKey(const Key('settings-background')));
+    expect(background().color, const Color(0xFF1A1A1A));
+
+    await settings.setActiveTheme('rns315');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(background().color, const Color(0xFF1A1A1A));
+
+    settings.dispose();
+  });
+
+  testWidgets('Theme lässt sich im Setup auf RNS 315 umschalten', (
+    tester,
+  ) async {
+    final settings = SettingsService();
+    await pumpSettings(tester, const Size(360, 640), settings: settings);
+
+    await openCategory(tester, 'Theme');
+    expect(find.text('Cockpit-Theme'), findsOneWidget);
+    expect(find.text('Discover Media / MIB 2'), findsOneWidget);
+    expect(find.text('RNS 315 / RCD 315'), findsOneWidget);
+
+    await tester.tap(find.text('RNS 315 / RCD 315'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(settings.activeThemeId, 'rns315');
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('radiomat_active_theme_id'), 'rns315');
+
+    settings.dispose();
   });
 }
