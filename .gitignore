@@ -1,8 +1,26 @@
+# Flutter / Dart Build-Artefakte
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
 build/
 pubspec.lock
-# Widget Preview related
+
+# Widget Preview
 .widget_preview/
+
+# IDE / Editor
+.idea/
+*.iml
+devtools_options.yaml
+.vscode/
+*.swp
+*~
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Lokale Umgebung
+.env
+.env.*
