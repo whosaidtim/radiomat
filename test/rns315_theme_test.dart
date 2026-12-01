@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -114,8 +116,18 @@ void main() {
 
   test('Bogen wird im Hochformat nicht übermäßig gestreckt', () {
     final metrics = Rns315ArcMetrics.compute(width: 380, height: 760);
-    expect(metrics.radiusY / metrics.radiusX, lessThanOrEqualTo(2.8));
+    expect(metrics.radiusY / metrics.radiusX, lessThanOrEqualTo(1.7));
     expect(metrics.diameter, greaterThan(36));
+  });
+
+  test('Textbereich hält 10 px Abstand zu den unteren Kreisen', () {
+    final metrics = Rns315ArcMetrics.compute(width: 380, height: 760);
+    final inset = metrics.displayInsetFor(380);
+    final bottomInner =
+        metrics.radiusX * math.cos(metrics.angles.last) - metrics.diameter / 2;
+    // Rechte Textkante = linke Innenkante des rechten unteren Kreises
+    // minus 10 px Sicherheitsabstand.
+    expect(380 / 2 - inset, closeTo(bottomInner - 10, 0.001));
   });
 
   test('Favoriten sind gleichmäßig entlang des Bogens verteilt', () {
@@ -199,6 +211,51 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       expect(tester.takeException(), isNull, reason: 'Größe $size');
     }
+  });
+
+  testWidgets('Lange Sendernamen umbrechen mit maximal drei Zeilen', (
+    tester,
+  ) async {
+    MediaKit.ensureInitialized();
+    tester.view.physicalSize = const Size(380, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final player = RadioPlayerService();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AmbientProvider()),
+          ChangeNotifierProvider(create: (_) => FavoritesService()),
+          ChangeNotifierProvider(create: (_) => CustomStationsService()),
+          ChangeNotifierProvider(create: (_) => LogoCacheService()),
+          ChangeNotifierProvider(create: (_) => SettingsService()),
+          ChangeNotifierProvider.value(value: player),
+        ],
+        child: const MaterialApp(home: Scaffold(body: Rns315RadioPlayerView())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    const longName =
+        'MDR JUMP – Im Osten zu Hause und immer dein Sender mit sehr langem Namen';
+    await player.playStation(
+      const RadioStation(
+        stationUuid: 'long-name',
+        name: longName,
+        urlResolved: '',
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final finder = find.text(longName);
+    expect(finder, findsOneWidget);
+    final text = tester.widget<Text>(finder);
+    expect(text.maxLines, 3);
+    expect(text.textAlign, TextAlign.center);
+    // Der Text läuft über mehrere Zeilen statt in die Kreise hinein.
+    expect(tester.getSize(finder).height, greaterThan(40));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Leere Plätze zeigen die Nummern auf einem Halbkreis', (

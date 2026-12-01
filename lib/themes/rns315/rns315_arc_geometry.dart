@@ -36,9 +36,9 @@ class Rns315ArcMetrics {
   }) {
     final diameter = (math.min(width, height) * 0.16).clamp(20.0, 118.0);
     final radiusX = math.max(diameter, width / 2 - diameter * 0.8);
-    // Höchstens 2,8-mal so hoch wie breit – so bleibt der Bogen auch im
-    // Hochformat eine erkennbare Rundung statt einer gestreckten Röhre.
-    final radiusY = math.max(diameter, math.min(height * 0.72, radiusX * 2.8));
+    // Höchstens 1,6-mal so hoch wie breit – im Hochformat entsteht so ein
+    // flacher, runder Bogen statt einer hohen, spitz zulaufenden Kurve.
+    final radiusY = math.max(diameter, math.min(height * 0.72, radiusX * 1.6));
     return Rns315ArcMetrics(
       diameter: diameter,
       radiusX: radiusX,
@@ -58,6 +58,14 @@ class Rns315ArcMetrics {
   /// Kreise (Platz 2 bzw. 5). Darunter beginnt die zentrale Anzeige.
   double get sideBottomOffset =>
       radiusY * (maxSin - math.sin(angles[1])) + diameter;
+
+  /// Horizontaler Innenabstand des Textbereichs zum inneren Rand der
+  /// unteren Favoriten-Kreise. [clearance] bleibt als Sicherheitsabstand
+  /// zwischen Text und Kreis.
+  double displayInsetFor(double width, {double clearance = 10}) {
+    final bottomInner = radiusX * math.cos(angles.last) - diameter / 2;
+    return math.max(0, width / 2 - bottomInner + clearance);
+  }
 
   /// Verteilt [slotCount] Punkte mit gleichen Bogenlängen auf der Ellipse.
   static List<double> equalArcAngles(

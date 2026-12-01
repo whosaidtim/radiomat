@@ -205,7 +205,16 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                     stageTop +
                     metrics.sideBottomOffset +
                     (areaH * 0.012).clamp(4.0, 14.0);
-                final displayInset = math.max(areaW * 0.20, (areaW - 760) / 2);
+                // Lange Sender-/Titeltexte dürfen nicht in die unteren
+                // Favoriten-Kreise laufen: mindestens 10 px Abstand zu
+                // deren Innenkante, zusätzlich die bisherige Breitenbegrenzung.
+                final displayInset = math.min(
+                  areaW * 0.45,
+                  math.max(
+                    math.max(areaW * 0.20, (areaW - 760) / 2),
+                    metrics.displayInsetFor(areaW),
+                  ),
+                );
 
                 return Stack(
                   fit: StackFit.expand,
@@ -291,7 +300,7 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                             Text(
                               mainText,
                               textAlign: TextAlign.center,
-                              maxLines: 1,
+                              maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: Colors.white,
@@ -308,7 +317,7 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                               Text(
                                 sub1Text,
                                 textAlign: TextAlign.center,
-                                maxLines: 1,
+                                maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white,
@@ -323,7 +332,7 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                               Text(
                                 sub2Text,
                                 textAlign: TextAlign.center,
-                                maxLines: 1,
+                                maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: const Color(0xFFA8A8A8),

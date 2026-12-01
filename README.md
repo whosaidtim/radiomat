@@ -111,6 +111,8 @@ Einstellungen nutzen:
   konfigurierbare Kopfzeile und animierte Navigationsleiste mit Icons.
 - **RNS 315 / RCD 315** – sechs kreisrunde Senderlogos auf einem Halbkreis um die
   zentrale Player-Anzeige. Belegte Plätze zeigen das Logo, freie Plätze die Platznummer.
+  Lange Sender- und Titeltexte umbrechen mit bis zu drei Zeilen und halten
+  mindestens 10 px Abstand zu den Favoriten-Kreisen.
   Unten liegen zwei gleich gestaltete, 9 px abgerundete Knöpfe **Senderliste** und
   **Setup** ohne Icons, dazwischen die Beschriftung **Webradio**. Die Seiten wechseln
   per Wischen oder über die Pagination-Punkte am unteren Rand.
