@@ -35,8 +35,8 @@ void main() {
 
   test('Theme-Registry kennt MIB2 und RNS 315', () {
     expect(ThemeRegistry.ids, containsAll(<String>['mib2', 'rns315']));
-    expect(ThemeRegistry.get('mib2')!.displayName, 'Discover Media / MIB 2');
-    expect(ThemeRegistry.get('rns315')!.displayName, 'RNS 315 / RCD 315');
+    expect(ThemeRegistry.get('mib2')!.displayName, 'Discover Media');
+    expect(ThemeRegistry.get('rns315')!.displayName, 'RCD 315 / RNS 315');
     expect(ThemeRegistry.resolve('rns315'), isA<Rns315Theme>());
     // Unbekannte IDs fallen auf das Standard-Theme zurück.
     expect(ThemeRegistry.resolve('unbekannt').id, 'mib2');

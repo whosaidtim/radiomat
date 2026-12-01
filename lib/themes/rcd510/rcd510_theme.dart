@@ -17,8 +17,8 @@ class Rcd510Theme extends RadiomatTheme {
 
   @override
   String get description =>
-      'Klassisches VW-Radio mit sechs breiten Senderkacheln in zwei Reihen '
-      'und zentraler Senderanzeige.';
+      'Klassisches VW-Radio mit rechteckigen Kacheln und nur Sendernamen '
+      'statt Logos.';
 
   @override
   Color get backgroundColor => const Color(0xFF0A0A0A);

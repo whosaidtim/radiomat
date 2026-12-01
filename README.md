@@ -27,7 +27,7 @@
 Radiomat bringt Webradio in ein klassisches Fahrzeug-Infotainment-Cockpit. Statt einer
 gewöhnlichen Senderliste gibt es große, touchfreundliche Favoriten, eine dezente
 Ambientebeleuchtung und eine aufklappende Navigationsleiste – wahlweise im Stil des
-VW Discover Media (MIB2/MIB2.5) oder des klassischen RNS 315 / RCD 315.
+VW Discover Media (MIB2/MIB2.5) oder des klassischen RCD 315 / RNS 315.
 
 Die App verbindet sich mit der freien [radio-browser.info](https://www.radio-browser.info/)-API,
 durchsucht tausende Sender nach Land, Region oder Genre und spielt die Streams direkt über
@@ -111,9 +111,9 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 Radiomat bringt drei umschaltbare Oberflächen mit, die dieselben Favoriten, Sender und
 Einstellungen nutzen:
 
-- **Discover Media / MIB 2** – sechs große Favoriten-Kacheln pro Seite, frei
+- **Discover Media** – sechs große Favoriten-Kacheln pro Seite, frei
   konfigurierbare Kopfzeile und animierte Navigationsleiste mit Icons.
-- **RNS 315 / RCD 315** – sechs kreisrunde Senderlogos auf einem Halbkreis um die
+- **RCD 315 / RNS 315** – sechs kreisrunde Senderlogos auf einem Halbkreis um die
   zentrale Player-Anzeige. Belegte Plätze zeigen das Logo, freie Plätze die Platznummer.
   Lange Sender- und Titeltexte umbrechen mit bis zu drei Zeilen und halten
   mindestens 10 px Abstand zu den Favoriten-Kreisen.
@@ -199,7 +199,7 @@ Bildschirmen erscheint zuerst nur eine moderne, dunkel eingefärbte Kategorie-Ü
 die Seite öffnet sich erst per Antippen.
 
 - **Darstellung** – **Farben** (Ambientebeleuchtung, Presets, Color-Picker),
-  **Theme** (Discover Media / MIB 2 oder RNS 315 / RCD 315) und
+  **Theme** (Discover Media, RCD 315 / RNS 315 oder RCD 510 / RNS 510) und
   **Anzeigereihenfolge** (die drei Zeilen der Player-Anzeige)
 - **Inhalte** – **Eigene Sender** (anlegen, bearbeiten, löschen) und **Favoriten**
   (Seitenanzahl mit `−` / `+`, Anzeige `x / 18` und „Alle Favoriten löschen“ mit rot
@@ -262,8 +262,8 @@ lib/
 ├── services/      # API, Audio, Favoriten, Logos, Einstellungen, Backup
 └── themes/
     ├── player_actions.dart  # Gemeinsame Favoriten- und Anzeige-Logik
-    ├── mib2/                # Discover Media / MIB 2 (Referenz-Theme)
-    └── rns315/              # RNS 315 / RCD 315 mit Favoriten-Halbkreis
+    ├── mib2/                # Discover Media (Referenz-Theme)
+    └── rns315/              # RCD 315 / RNS 315 mit Favoriten-Halbkreis
 ```
 
 **Verwendete Pakete**

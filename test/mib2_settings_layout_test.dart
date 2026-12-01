@@ -263,8 +263,8 @@ void main() {
 
     await openCategory(tester, 'Theme');
     expect(find.text('Cockpit-Theme'), findsOneWidget);
-    expect(find.text('Discover Media / MIB 2'), findsOneWidget);
-    expect(find.text('RNS 315 / RCD 315'), findsOneWidget);
+    expect(find.text('Discover Media'), findsOneWidget);
+    expect(find.text('RCD 315 / RNS 315'), findsOneWidget);
 
     // Die oberen Theme-Kacheln zeigen ihren Screenshot.
     final images = tester.widgetList<Image>(find.byType(Image)).toList();
@@ -273,7 +273,7 @@ void main() {
       containsAll(<String>['assets/theme-mib2.png', 'assets/theme-rns315.png']),
     );
 
-    await tester.tap(find.text('RNS 315 / RCD 315'));
+    await tester.tap(find.text('RCD 315 / RNS 315'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
     expect(settings.activeThemeId, 'rns315');

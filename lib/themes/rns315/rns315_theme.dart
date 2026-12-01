@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/ambient_colors.dart';
 import '../radiomat_theme.dart';
 
-/// RNS 315 / RCD 315 Theme – klassisches VW-Radio-Cockpit.
+/// RCD 315 / RNS 315 Theme – klassisches VW-Radio-Cockpit.
 ///
 /// Sechs Favoriten kreisen halbkreisförmig um die zentrale Player-Anzeige.
 /// Tiefes Schwarz, helle Schrift und eine reduzierte, technische Anmutung.
@@ -12,12 +12,12 @@ class Rns315Theme extends RadiomatTheme {
   String get id => 'rns315';
 
   @override
-  String get displayName => 'RNS 315 / RCD 315';
+  String get displayName => 'RCD 315 / RNS 315';
 
   @override
   String get description =>
-      'Klassisches VW-Radio mit halbkreisförmig angeordneten Favoriten und '
-      'zentraler Senderanzeige.';
+      'Klassisches VW-Radio mit Halbkreis aus Sender-Icons und zentraler '
+      'Senderanzeige.';
 
   @override
   Color get backgroundColor => const Color(0xFF0B0B0B);

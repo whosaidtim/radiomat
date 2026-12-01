@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../models/ambient_colors.dart';
 import '../radiomat_theme.dart';
 
@@ -9,12 +10,12 @@ class Mib2Theme extends RadiomatTheme {
   String get id => 'mib2';
 
   @override
-  String get displayName => 'Discover Media / MIB 2';
+  String get displayName => 'Discover Media';
 
   @override
   String get description =>
-      'Referenz-Theme im Stil des VW Discover Media MIB2/MIB2.5 '
-      'Infotainment-Systems mit sechs Favoriten-Kacheln pro Seite.';
+      'VW Discover Media mit frei konfigurierbarer Anzeige und '
+      'sechs Favoriten-Kacheln pro Seite.';
 
   @override
   Color get backgroundColor => const Color(0xFF1A1A1A);
@@ -63,18 +64,9 @@ class Mib2Theme extends RadiomatTheme {
           fontSize: 20,
           fontWeight: FontWeight.w500,
         ),
-        bodyLarge: TextStyle(
-          color: primaryTextColor,
-          fontSize: 16,
-        ),
-        bodyMedium: TextStyle(
-          color: secondaryTextColor,
-          fontSize: 14,
-        ),
-        bodySmall: TextStyle(
-          color: secondaryTextColor,
-          fontSize: 12,
-        ),
+        bodyLarge: TextStyle(color: primaryTextColor, fontSize: 16),
+        bodyMedium: TextStyle(color: secondaryTextColor, fontSize: 14),
+        bodySmall: TextStyle(color: secondaryTextColor, fontSize: 12),
         labelMedium: TextStyle(
           color: primaryTextColor,
           fontSize: 11,
@@ -84,9 +76,7 @@ class Mib2Theme extends RadiomatTheme {
       cardTheme: CardThemeData(
         color: const Color(0xFF2A2A2A),
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: const Color(0xFF111111),
