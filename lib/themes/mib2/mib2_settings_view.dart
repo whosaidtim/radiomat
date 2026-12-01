@@ -11,6 +11,7 @@ import '../../services/export_import_service.dart';
 import '../../services/logo_cache_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/settings_service.dart';
+import '../../services/sleep_timer_service.dart';
 import '../radiomat_theme.dart';
 import '../theme_registry.dart';
 import 'mib2_custom_station_dialog.dart';
@@ -32,13 +33,22 @@ const Color _tileInkSoft = Color(0xFFB4B4B4);
 const BorderRadius _tileRadius = BorderRadius.all(Radius.circular(9));
 
 /// Einzelne Kategorie innerhalb der Einstellungen.
-enum _SettingsPage { colors, theme, display, customStations, favorites, backup }
+enum _SettingsPage {
+  colors,
+  theme,
+  display,
+  sleepTimer,
+  customStations,
+  favorites,
+  backup,
+}
 
 extension on _SettingsPage {
   String get title => switch (this) {
     _SettingsPage.colors => 'Farben',
     _SettingsPage.theme => 'Theme',
     _SettingsPage.display => 'Anzeigereihenfolge',
+    _SettingsPage.sleepTimer => 'Sleep-Timer',
     _SettingsPage.customStations => 'Eigene Sender',
     _SettingsPage.favorites => 'Favoriten-Seiten',
     _SettingsPage.backup => 'Backup',
@@ -48,6 +58,7 @@ extension on _SettingsPage {
     _SettingsPage.colors => 'Ambientebeleuchtung, Presets & Color-Picker',
     _SettingsPage.theme => 'Cockpit-Oberfläche auswählen',
     _SettingsPage.display => 'Zeilen der Player-Anzeige',
+    _SettingsPage.sleepTimer => 'Wiedergabe automatisch beenden',
     _SettingsPage.customStations => 'Anlegen, bearbeiten, löschen',
     _SettingsPage.favorites => 'Seitenanzahl & alle Favoriten löschen',
     _SettingsPage.backup => 'Export & Import als .radiomat',
@@ -57,6 +68,7 @@ extension on _SettingsPage {
     _SettingsPage.colors ||
     _SettingsPage.theme ||
     _SettingsPage.display => 'Darstellung',
+    _SettingsPage.sleepTimer => 'Wiedergabe',
     _SettingsPage.customStations || _SettingsPage.favorites => 'Inhalte',
     _SettingsPage.backup => 'Sicherung',
   };
@@ -65,6 +77,7 @@ extension on _SettingsPage {
     _SettingsPage.colors => Icons.palette_outlined,
     _SettingsPage.theme => Icons.dashboard_customize_outlined,
     _SettingsPage.display => Icons.format_list_bulleted_rounded,
+    _SettingsPage.sleepTimer => Icons.timer_outlined,
     _SettingsPage.customStations => Icons.radio_rounded,
     _SettingsPage.favorites => Icons.grid_view_rounded,
     _SettingsPage.backup => Icons.settings_backup_restore_rounded,
@@ -119,6 +132,9 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     final settings = context.watch<SettingsService>();
     final customStations = context.watch<CustomStationsService>();
     final favorites = context.watch<FavoritesService>();
+    // Nur lesen: die laufende Restzeit aktualisiert ausschließlich die
+    // Sleep-Timer-Seite, nicht das gesamte Setup.
+    final sleepTimer = context.read<SleepTimerService>();
     final Color primary = ambient.colors.primary;
 
     final Widget currentPage = AnimatedSwitcher(
@@ -157,6 +173,7 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
               settings,
               customStations,
               favorites,
+              sleepTimer,
             ),
           ),
         ),
@@ -332,11 +349,17 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     SettingsService settings,
     CustomStationsService customStations,
     FavoritesService favorites,
+    SleepTimerService sleepTimer,
   ) {
     return switch (_page) {
       _SettingsPage.colors => _buildColorsPage(context, ambient),
       _SettingsPage.theme => _buildThemePage(context, ambient, settings),
       _SettingsPage.display => _buildDisplayPage(context, ambient, settings),
+      _SettingsPage.sleepTimer => _SleepTimerPage(
+        ambient: ambient,
+        settings: settings,
+        timer: sleepTimer,
+      ),
       _SettingsPage.customStations => _buildCustomStationsPage(
         context,
         ambient,
@@ -921,7 +944,10 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
       stationOverrides: customStations.overrides,
       stationLogos: logoCache.logos,
       activeThemeId: settings.activeThemeId,
-      settings: {'displayConfig': settings.displayConfig.toJson()},
+      settings: {
+        'displayConfig': settings.displayConfig.toJson(),
+        'sleepTimerSeconds': settings.sleepTimerSeconds,
+      },
     );
     if (context.mounted) {
       final notifications = context.read<NotificationService>();
@@ -1757,6 +1783,347 @@ class _ThemeTile extends StatelessWidget {
   }
 }
 
+/// Seite mit Voreinstellungen, eigener Zeit und der laufenden Restzeit.
+class _SleepTimerPage extends StatefulWidget {
+  final AmbientProvider ambient;
+  final SettingsService settings;
+  final SleepTimerService timer;
+
+  const _SleepTimerPage({
+    required this.ambient,
+    required this.settings,
+    required this.timer,
+  });
+
+  @override
+  State<_SleepTimerPage> createState() => _SleepTimerPageState();
+}
+
+class _SleepTimerPageState extends State<_SleepTimerPage> {
+  late final FixedExtentScrollController _hoursController;
+  late final FixedExtentScrollController _minutesController;
+  late final FixedExtentScrollController _secondsController;
+
+  int _hours = 0;
+  int _minutes = 0;
+  int _seconds = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = widget.settings.sleepTimerSeconds ?? 1800;
+    _hours = saved ~/ 3600;
+    _minutes = (saved ~/ 60) % 60;
+    _seconds = saved % 60;
+    _hoursController = FixedExtentScrollController(initialItem: _hours);
+    _minutesController = FixedExtentScrollController(initialItem: _minutes);
+    _secondsController = FixedExtentScrollController(initialItem: _seconds);
+  }
+
+  @override
+  void dispose() {
+    _hoursController.dispose();
+    _minutesController.dispose();
+    _secondsController.dispose();
+    super.dispose();
+  }
+
+  void _onHoursChanged(int value) {
+    setState(() => _hours = value);
+    if (value == 24 && (_minutes != 0 || _seconds != 0)) {
+      setState(() {
+        _minutes = 0;
+        _seconds = 0;
+      });
+      _minutesController.jumpToItem(0);
+      _secondsController.jumpToItem(0);
+    }
+  }
+
+  void _onMinutesChanged(int value) => setState(() => _minutes = value);
+
+  void _onSecondsChanged(int value) => setState(() => _seconds = value);
+
+  int get _totalSeconds {
+    // Die Trommeln sind die authoritative Quelle – so greift der Start auch
+    // dann auf den sichtbaren Wert zu, wenn ein Scroll-Update noch aussteht.
+    var hours = _hoursController.selectedItem;
+    var minutes = _minutesController.selectedItem;
+    var seconds = _secondsController.selectedItem;
+    if (hours >= 24) {
+      minutes = 0;
+      seconds = 0;
+    }
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+
+  Future<void> _start(int seconds) async {
+    await widget.settings.setSleepTimerSeconds(seconds);
+    await widget.timer.start(Duration(seconds: seconds));
+  }
+
+  Future<void> _startCustom() async {
+    final total = _totalSeconds;
+    if (total < 1 || total > 86400) {
+      if (mounted) {
+        context.read<NotificationService>().show(
+          'Ungültiger Zeitraum',
+          detail: 'Bitte zwischen 1 Sekunde und 24 Stunden angeben.',
+          type: RadiomatNotificationType.warning,
+        );
+      }
+      return;
+    }
+    await _start(total);
+  }
+
+  Widget _presetTile(SleepTimerPreset preset, Color primary) {
+    final selected = widget.settings.sleepTimerSeconds == preset.minutes * 60;
+    return _PressableSurface(
+      onTap: () => _start(preset.minutes * 60),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: SizedBox(
+        width: 92,
+        child: Row(
+          children: [
+            Icon(
+              Icons.schedule_rounded,
+              size: 16,
+              color: selected ? primary : _tileInkSoft,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                preset.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _tileInk,
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  EdgeInsets get _padding {
+    final double horizontal = MediaQuery.sizeOf(context).width < 600 ? 12 : 16;
+    return EdgeInsets.fromLTRB(horizontal, 14, horizontal, 28);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final timer = context.watch<SleepTimerService>();
+    final primary = widget.ambient.colors.primary;
+    final accent = widget.ambient.colors.accent;
+    final children = <Widget>[
+      _SectionTitle('Sleep-Timer', accentColor: primary),
+      const SizedBox(height: 6),
+      const _Caption(
+        'Am Ende wird die Wiedergabe leiser und bei 0 % gestoppt – bei '
+        'kurzen Zeiträumen über die gesamte Laufzeit.',
+      ),
+      const SizedBox(height: 12),
+    ];
+
+    if (timer.isActive) {
+      children.addAll([
+        _StaticSurface(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Restzeit',
+                style: TextStyle(color: _tileInkSoft, fontSize: 12),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                formatSleepDuration(timer.remaining),
+                style: TextStyle(
+                  color: primary,
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _ActionTile(
+          label: timer.isFading
+              ? 'Sleep-Timer abbrechen (Ausblenden läuft)'
+              : 'Sleep-Timer abbrechen',
+          icon: Icons.close_rounded,
+          onTap: () => timer.cancel(),
+        ),
+      ]);
+      return ListView(padding: _padding, children: children);
+    }
+
+    children.addAll([
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final preset in sleepTimerPresets) _presetTile(preset, primary),
+        ],
+      ),
+      const SizedBox(height: 20),
+      _SectionTitle('Eigener Zeitraum', accentColor: primary),
+      const SizedBox(height: 6),
+      const _Caption(
+        'Flexible Steuerung von 1 Sekunde bis 24 Stunden. Bei 24 Std. '
+        'bleiben Min. und Sek. automatisch auf 0.',
+      ),
+      const SizedBox(height: 12),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 68,
+            child: _WheelColumn(
+              label: 'Std.',
+              count: 25,
+              controller: _hoursController,
+              onChanged: _onHoursChanged,
+              accent: accent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 68,
+            child: _WheelColumn(
+              label: 'Min.',
+              count: 60,
+              controller: _minutesController,
+              onChanged: _onMinutesChanged,
+              accent: accent,
+              enabled: _hours < 24,
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 68,
+            child: _WheelColumn(
+              label: 'Sek.',
+              count: 60,
+              controller: _secondsController,
+              onChanged: _onSecondsChanged,
+              accent: accent,
+              enabled: _hours < 24,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: 228,
+          child: _ActionTile(
+            label: 'Eigene Zeit starten',
+            icon: Icons.play_arrow_rounded,
+            iconSize: 16,
+            fontSize: 12,
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            onTap: _startCustom,
+          ),
+        ),
+      ),
+    ]);
+    return ListView(padding: _padding, children: children);
+  }
+}
+
+/// Eine Zahlentrommel des iOS-artigen Zeitraum-Pickers. Touch und Mausrad
+/// nutzen beide die normale `Scrollable`-Mechanik von Flutter.
+class _WheelColumn extends StatelessWidget {
+  final String label;
+  final int count;
+  final FixedExtentScrollController controller;
+  final ValueChanged<int> onChanged;
+  final Color accent;
+  final bool enabled;
+
+  const _WheelColumn({
+    required this.label,
+    required this.count,
+    required this.controller,
+    required this.onChanged,
+    required this.accent,
+    this.enabled = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const double itemExtent = 40;
+    return Column(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: _tileInkSoft,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: itemExtent * 3,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: accent.withAlpha(28),
+                    borderRadius: _tileRadius,
+                    border: Border.all(color: accent.withAlpha(170)),
+                  ),
+                ),
+              ),
+              ListWheelScrollView.useDelegate(
+                controller: controller,
+                itemExtent: itemExtent,
+                diameterRatio: 1.5,
+                perspective: 0.003,
+                squeeze: 1.05,
+                overAndUnderCenterOpacity: 0.45,
+                physics: enabled
+                    ? const FixedExtentScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                onSelectedItemChanged: enabled ? onChanged : null,
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: count,
+                  builder: (context, index) {
+                    if (index < 0 || index >= count) return null;
+                    return Center(
+                      child: Text(
+                        index.toString().padLeft(2, '0'),
+                        style: TextStyle(
+                          color: enabled ? Colors.white : Colors.white38,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _DisplaySettingTile extends StatelessWidget {
   final String label;
   final PlayerDisplayField value;
@@ -1859,12 +2226,21 @@ class _ActionTile extends StatelessWidget {
     this.onTap,
     this.height = 40,
     this.stacked = false,
+    this.fontSize,
+    this.iconSize,
+    this.padding,
   });
+
+  final double? fontSize;
+  final double? iconSize;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     return _PressableSurface(
       onTap: onTap,
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: SizedBox(
         height: height,
         child: stacked
@@ -1894,7 +2270,11 @@ class _ActionTile extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 20, color: iconColor ?? _tileInk),
+                    Icon(
+                      icon,
+                      size: iconSize ?? 20,
+                      color: iconColor ?? _tileInk,
+                    ),
                     const SizedBox(width: 8),
                   ],
                   Flexible(
@@ -1904,7 +2284,7 @@ class _ActionTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: labelColor ?? _tileInk,
-                        fontSize: 14,
+                        fontSize: fontSize ?? 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
+
 import '../models/radiomat_export.dart';
 import '../models/ambient_colors.dart';
 import '../models/favorites_page.dart';
@@ -143,6 +145,16 @@ class ExportImportService {
           data.settings['displayConfig'] as Map<String, dynamic>,
         ),
       );
+    }
+    if (settingsService != null) {
+      final seconds = data.settings['sleepTimerSeconds'];
+      final legacyMinutes = data.settings['sleepTimerMinutes'];
+      if (seconds is int) {
+        await settingsService.setSleepTimerSeconds(seconds);
+      } else if (legacyMinutes is int) {
+        // Alte Backups speicherten die Dauer in Minuten.
+        await settingsService.setSleepTimerSeconds(legacyMinutes * 60);
+      }
     }
     if (settingsService != null &&
         ThemeRegistry.get(data.activeThemeId) != null) {

@@ -1,15 +1,10 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Wählbare Felder für den Player-Header.
-enum PlayerDisplayField {
-  stationName,
-  title,
-  artist,
-  country,
-  none,
-}
+enum PlayerDisplayField { stationName, title, artist, country, none }
 
 extension PlayerDisplayFieldLabel on PlayerDisplayField {
   String get label {
@@ -53,10 +48,10 @@ class PlayerDisplayConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'mainLine': mainLine.name,
-        'subLine1': subLine1.name,
-        'subLine2': subLine2.name,
-      };
+    'mainLine': mainLine.name,
+    'subLine1': subLine1.name,
+    'subLine2': subLine2.name,
+  };
 
   factory PlayerDisplayConfig.fromJson(Map<String, dynamic> json) {
     return PlayerDisplayConfig(
@@ -92,6 +87,9 @@ class PlayerDisplayConfig {
 class SettingsService extends ChangeNotifier {
   static const String _prefsKeyDisplay = 'radiomat_player_display_config';
   static const String _prefsKeyTheme = 'radiomat_active_theme_id';
+  static const String _prefsKeySleepTimer = 'radiomat_sleep_timer_seconds';
+  static const String _legacyKeySleepTimerMinutes =
+      'radiomat_sleep_timer_minutes';
 
   PlayerDisplayConfig _displayConfig = const PlayerDisplayConfig();
 
@@ -101,6 +99,11 @@ class SettingsService extends ChangeNotifier {
   String _activeThemeId = 'mib2';
 
   String get activeThemeId => _activeThemeId;
+
+  /// Zuletzt gewählte Sleep-Timer-Dauer in Sekunden (`null` = keine).
+  int? _sleepTimerSeconds;
+
+  int? get sleepTimerSeconds => _sleepTimerSeconds;
 
   SettingsService() {
     _load();
@@ -138,6 +141,22 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Merkt sich die gewählte Sleep-Timer-Dauer (1–86400 Sekunden).
+  Future<void> setSleepTimerSeconds(int? seconds) async {
+    int? value;
+    if (seconds != null) {
+      value = seconds < 1
+          ? 1
+          : seconds > 86400
+          ? 86400
+          : seconds;
+    }
+    if (value == _sleepTimerSeconds) return;
+    _sleepTimerSeconds = value;
+    await _saveSleepTimer();
+    notifyListeners();
+  }
+
   Future<void> _save() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -159,6 +178,19 @@ class SettingsService extends ChangeNotifier {
     }
   }
 
+  Future<void> _saveSleepTimer() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_sleepTimerSeconds == null) {
+        await prefs.remove(_prefsKeySleepTimer);
+      } else {
+        await prefs.setInt(_prefsKeySleepTimer, _sleepTimerSeconds!);
+      }
+    } catch (e) {
+      debugPrint('Sleep-Timer-Speicherfehler: $e');
+    }
+  }
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -172,7 +204,19 @@ class SettingsService extends ChangeNotifier {
           json.decode(raw) as Map<String, dynamic>,
         );
       }
-      if (theme != null || raw != null) {
+      final sleepSeconds = prefs.getInt(_prefsKeySleepTimer);
+      if (sleepSeconds != null && sleepSeconds > 0) {
+        _sleepTimerSeconds = sleepSeconds > 86400 ? 86400 : sleepSeconds;
+      } else {
+        // Alte Backups speicherten die Dauer in Minuten.
+        final legacyMinutes = prefs.getInt(_legacyKeySleepTimerMinutes);
+        if (legacyMinutes != null && legacyMinutes > 0) {
+          _sleepTimerSeconds = legacyMinutes > 1440
+              ? 86400
+              : legacyMinutes * 60;
+        }
+      }
+      if (theme != null || raw != null || sleepSeconds != null) {
         notifyListeners();
       }
     } catch (e) {

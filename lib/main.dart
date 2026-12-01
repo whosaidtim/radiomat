@@ -12,6 +12,7 @@ import 'services/logo_cache_service.dart';
 import 'services/notification_service.dart';
 import 'services/radio_player_service.dart';
 import 'services/settings_service.dart';
+import 'services/sleep_timer_service.dart';
 import 'themes/theme_registry.dart';
 
 Future<void> main() async {
@@ -51,6 +52,12 @@ class RadiomatApp extends StatelessWidget {
         Provider<NotificationService>(
           create: (_) => NotificationService(),
           dispose: (_, service) => service.dispose(),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => SleepTimerService(
+            player: context.read<RadioPlayerService>(),
+            notifications: context.read<NotificationService>(),
+          ),
         ),
       ],
       child: Consumer2<AmbientProvider, SettingsService>(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,11 +9,14 @@ import 'package:radiomat/services/ambient_provider.dart';
 import 'package:radiomat/services/custom_stations_service.dart';
 import 'package:radiomat/services/favorites_service.dart';
 import 'package:radiomat/services/notification_service.dart';
+import 'package:radiomat/services/radio_player_service.dart';
 import 'package:radiomat/services/settings_service.dart';
+import 'package:radiomat/services/sleep_timer_service.dart';
 import 'package:radiomat/themes/mib2/mib2_settings_view.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -35,9 +39,16 @@ void main() {
           ChangeNotifierProvider.value(value: settings ?? SettingsService()),
           ChangeNotifierProvider(create: (_) => CustomStationsService()),
           ChangeNotifierProvider.value(value: favorites ?? FavoritesService()),
+          ChangeNotifierProvider(create: (_) => RadioPlayerService()),
           Provider<NotificationService>(
             create: (_) => NotificationService(),
             dispose: (_, service) => service.dispose(),
+          ),
+          ChangeNotifierProvider(
+            create: (context) => SleepTimerService(
+              player: context.read<RadioPlayerService>(),
+              notifications: context.read<NotificationService>(),
+            ),
           ),
         ],
         child: const MaterialApp(home: Scaffold(body: Mib2SettingsView())),
@@ -63,6 +74,14 @@ void main() {
     expect(tester.takeException(), isNull, reason: '$label überläuft');
   }
 
+  Future<void> setWheel(WidgetTester tester, int column, int value) async {
+    final wheel = tester.widget<ListWheelScrollView>(
+      find.byType(ListWheelScrollView).at(column),
+    );
+    (wheel.controller! as FixedExtentScrollController).jumpToItem(value);
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+
   Future<void> backToCategories(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pump(const Duration(milliseconds: 500));
@@ -78,9 +97,17 @@ void main() {
     expect(find.text('Farben'), findsOneWidget);
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Anzeigereihenfolge'), findsOneWidget);
+    expect(find.text('Sleep-Timer'), findsOneWidget);
     expect(find.text('Eigene Sender'), findsOneWidget);
     expect(find.text('Favoriten-Seiten'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Backup'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Backup'), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
+    await tester.pump(const Duration(milliseconds: 300));
 
     // Erst das Antippen öffnet die eigentliche Seite.
     expect(find.text('Ambientebeleuchtung'), findsNothing);
@@ -96,6 +123,11 @@ void main() {
     expect(find.text('Player-Anzeige'), findsOneWidget);
 
     await backToCategories(tester);
+    await tester.scrollUntilVisible(
+      find.text('Backup'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Backup'), findsOneWidget);
   });
 
@@ -179,6 +211,10 @@ void main() {
 
     await openCategory(tester, 'Anzeigereihenfolge');
     expect(find.text('Player-Anzeige'), findsOneWidget);
+    await backToCategories(tester);
+
+    await openCategory(tester, 'Sleep-Timer');
+    expect(find.text('5 Minuten'), findsOneWidget);
     await backToCategories(tester);
 
     await openCategory(tester, 'Theme');
@@ -296,5 +332,74 @@ void main() {
     expect(lowerImages, contains('assets/theme-rcd510.png'));
 
     settings.dispose();
+  });
+
+  testWidgets('Sleep-Timer bietet Presets, eigene Zeit und Abbruch', (
+    tester,
+  ) async {
+    await pumpSettings(tester, const Size(1000, 700));
+    final timer = Provider.of<SleepTimerService>(
+      tester.element(find.byType(Mib2SettingsView)),
+      listen: false,
+    );
+
+    await openCategory(tester, 'Sleep-Timer');
+    expect(find.text('5 Minuten'), findsOneWidget);
+    expect(find.text('30 Minuten'), findsOneWidget);
+    expect(find.text('1 Stunde'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('24 Stunden'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('24 Stunden'), findsOneWidget);
+
+    await tester.tap(find.text('10 Minuten'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timer.isActive, isTrue);
+    expect(timer.totalDuration, const Duration(minutes: 10));
+    expect(find.text('Sleep-Timer abbrechen'), findsOneWidget);
+
+    await tester.tap(find.text('Sleep-Timer abbrechen'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timer.isActive, isFalse);
+    expect(find.text('Eigene Zeit starten'), findsOneWidget);
+
+    // Eigener Zeitraum über die Zahlentrommeln: 1:30:00.
+    expect(find.byType(ListWheelScrollView), findsNWidgets(3));
+    await setWheel(tester, 0, 1);
+    await setWheel(tester, 1, 30);
+    await tester.tap(find.text('Eigene Zeit starten'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timer.isActive, isTrue);
+    expect(timer.totalDuration, const Duration(minutes: 90));
+
+    await tester.tap(find.text('Sleep-Timer abbrechen'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // 24 Stunden setzen Minuten und Sekunden automatisch auf 0.
+    await setWheel(tester, 1, 30);
+    await setWheel(tester, 2, 30);
+    await setWheel(tester, 0, 24);
+    await tester.tap(find.text('Eigene Zeit starten'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timer.isActive, isTrue);
+    expect(timer.totalDuration, const Duration(hours: 24));
+
+    await tester.tap(find.text('Sleep-Timer abbrechen'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Kürzester Zeitraum: eine Sekunde.
+    await setWheel(tester, 0, 0);
+    await setWheel(tester, 1, 0);
+    await setWheel(tester, 2, 1);
+    await tester.tap(find.text('Eigene Zeit starten'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(timer.isActive, isTrue);
+    expect(timer.totalDuration, const Duration(seconds: 1));
+
+    await tester.tap(find.text('Sleep-Timer abbrechen'));
+    await tester.pump(const Duration(milliseconds: 300));
   });
 }

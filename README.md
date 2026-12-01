@@ -40,7 +40,7 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 | **Audio-Engine** | `media_kit` mit `media_kit_libs_audio` |
 | **Senderdaten** | radio-browser.info inkl. Ländern, Bundesländern und Kategorien |
 | **Speicherung** | lokal via `SharedPreferences` und Dateien – kein Account nötig |
-| **Backup** | `.radiomat` (JSON, Schema v4) inklusive Farben, Favoriten, Sendern und Logos |
+| **Backup** | `.radiomat` (JSON, Schema v4) inklusive Farben, Favoriten, Sendern, Logos und Sleep-Timer |
 | **Design** | MIB2-Cockpit-Theme mit frei wählbarer Ambientebeleuchtung |
 
 ---
@@ -201,6 +201,7 @@ die Seite öffnet sich erst per Antippen.
 - **Darstellung** – **Farben** (Ambientebeleuchtung, Presets, Color-Picker),
   **Theme** (Discover Media, RCD 315 / RNS 315 oder RCD 510 / RNS 510) und
   **Anzeigereihenfolge** (die drei Zeilen der Player-Anzeige)
+- **Wiedergabe** – **Sleep-Timer** mit Presets von 5 Minuten bis 24 Stunden oder freier Zeit von **1 Sekunde bis 24:00:00**. Ein dreispaltiger Wheel Picker (Std./Min./Sek.) lässt sich per Touch oder Mausrad bedienen; bei 24 Std. werden Minuten und Sekunden auf 0 gesetzt. Die Wiedergabe wird am Ende leiser und bei 0 % gestoppt – normalerweise in den letzten 30 Sekunden, bei kürzeren Zeiträumen über die gesamte Laufzeit. Restzeit und Fortschritt aktualisieren sich jede Sekunde; ein Abbruch ist jederzeit möglich.
 - **Inhalte** – **Eigene Sender** (anlegen, bearbeiten, löschen) und **Favoriten**
   (Seitenanzahl mit `−` / `+`, Anzeige `x / 18` und „Alle Favoriten löschen“ mit rot
   pulsierender Sicherheitsabfrage)
@@ -224,7 +225,7 @@ Der Export erzeugt eine `.radiomat`-Datei (JSON, UTF-8) mit:
 - allen Favoriten-Seiten und Slots
 - eigenen Sendern und Sender-Überschreibungen
 - automatisch aufgelösten Senderlogos (Base64)
-- dem aktiven Cockpit-Theme, der Player-Anzeige und weiteren Einstellungen
+- dem aktiven Cockpit-Theme, der Player-Anzeige, der gewählten Sleep-Timer-Dauer und weiteren Einstellungen
 
 Der Import stellt diesen Stand auf einem anderen Gerät oder nach einer Neuinstallation
 wieder her. Das Format ist abwärtskompatibel zu den früheren Schema-Versionen.
@@ -243,6 +244,7 @@ wieder her. Das Format ist abwärtskompatibel zu den früheren Schema-Versionen.
 | Navigationsleiste aufklappen | Mausbewegung oder Touch-Eingabe |
 | Einstellungen öffnen | „Setup“ in der unteren Leiste |
 | Cockpit-Theme wechseln | Setup › Darstellung › Theme |
+| Sleep-Timer starten/abbrechen | Setup › Wiedergabe › Sleep-Timer |
 | Sender bearbeiten | Stift-Symbol in der Senderliste |
 | Logo ersetzen | „Online suchen“ oder lokales Bild im Bearbeiten-Dialog |
 | Alle Favoriten löschen | Setup › Favoriten-Seiten › rote Sicherheitsabfrage bestätigen |

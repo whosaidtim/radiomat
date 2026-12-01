@@ -46,6 +46,25 @@ class RadioPlayerService extends ChangeNotifier {
   String? get rawStreamTitle => _rawStreamTitle;
   bool get hasActiveStation => _currentStation != null;
 
+  /// Lautstärke zwischen 0 und 1 (media_kit rechnet intern 0–100).
+  double _volume = 1.0;
+  double _lastAudibleVolume = 1.0;
+
+  double get volume => _volume;
+
+  /// Setzt die Lautstärke; wird vom Sleep-Timer für das Ausblenden genutzt.
+  Future<void> setVolume(double volume) async {
+    if (_disposed) return;
+    final value = volume < 0
+        ? 0.0
+        : volume > 1
+        ? 1.0
+        : volume;
+    _volume = value;
+    if (value > 0) _lastAudibleVolume = value;
+    await _player.setVolume(value * 100);
+  }
+
   RadioPlayerService({TrackOrderService? trackOrder})
     : _trackOrder = trackOrder ?? TrackOrderService() {
     _player = Player();
@@ -72,6 +91,11 @@ class RadioPlayerService extends ChangeNotifier {
 
   /// Startet die Wiedergabe eines Senders sofort (unabhängig von Favoriten).
   Future<void> playStation(RadioStation station) async {
+    // Nach einem Sleep-Timer kann die Lautstärke bei 0 liegen; der nächste
+    // Sender soll wieder hörbar starten.
+    if (_volume <= 0 && _lastAudibleVolume > 0) {
+      await setVolume(_lastAudibleVolume);
+    }
     await _trackOrder.ensureLoaded();
     _currentStation = station;
     _errorMessage = null;
