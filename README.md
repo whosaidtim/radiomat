@@ -91,7 +91,10 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 - **Frei konfigurierbare Kopfzeile** mit drei Zeilen: Hauptzeile, Unterzeile 1 und
   Unterzeile 2 – belegbar mit *Sendername*, *Titel*, *Interpret*, *Land* oder *Aus*.
 - **ICY-Metadaten**: Interpret und Titel werden live aus dem Stream gelesen und an den
-  Separatoren `-`, `–`, `|` und `/` getrennt.
+  Separatoren `-`, `–`, `|` und `/` getrennt. Sender, die „Titel - Interpret“ statt
+  umgekehrt senden, werden automatisch erkannt (iTunes-Abgleich, pro Sender
+  gespeichert und einmal pro Sitzung gegengeprüft) – ohne sender-spezifische
+  Sonderfälle.
 - **Animierte Navigationsleiste**: „Webradio“ mit „Band“-Eintrag, „Senderliste“ und „Setup“.
   Sie klappt bei Mausbewegung oder Touch auf und nach drei Sekunden Inaktivität wieder ein.
 - **Pagination-Punkte** zeigen die aktuelle Favoriten-Seite.

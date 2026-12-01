@@ -1,9 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
+
 import '../models/radio_station.dart';
-import 'icy_metadata_stub.dart'
-    if (dart.library.io) 'icy_metadata_io.dart';
+import 'icy_metadata_stub.dart' if (dart.library.io) 'icy_metadata_io.dart';
+import 'track_order_service.dart';
 
 /// Plattformübergreifender Audio-Player-Service auf Basis von `media_kit`
 /// inklusive Live-Auswertung von ICY-Stream-Metadaten (`StreamTitle`).
@@ -22,6 +24,19 @@ class RadioPlayerService extends ChangeNotifier {
   String? _track;
   String? _rawStreamTitle;
 
+  /// Erkennt und merkt sich, ob ein Sender Titel oder Interpret zuerst sendet.
+  final TrackOrderService _trackOrder;
+  final Set<String> _pendingOrderLookups = {};
+  final Map<String, int> _orderLookupAttempts = {};
+
+  /// Sender, deren Reihenfolge in dieser Sitzung bereits bestätigt wurde.
+  final Set<String> _verifiedOrderStations = {};
+  bool _disposed = false;
+
+  /// Wie oft pro Sender und Sitzung versucht wird, die Reihenfolge zu
+  /// erkennen (Sender mit exotischem Programm finden oft keinen Treffer).
+  static const int _maxOrderLookupsPerStation = 8;
+
   RadioStation? get currentStation => _currentStation;
   bool get isPlaying => _isPlaying;
   bool get isBuffering => _isBuffering;
@@ -31,7 +46,8 @@ class RadioPlayerService extends ChangeNotifier {
   String? get rawStreamTitle => _rawStreamTitle;
   bool get hasActiveStation => _currentStation != null;
 
-  RadioPlayerService() {
+  RadioPlayerService({TrackOrderService? trackOrder})
+    : _trackOrder = trackOrder ?? TrackOrderService() {
     _player = Player();
     _playingSub = _player.stream.playing.listen((playing) {
       if (_isPlaying != playing) {
@@ -56,6 +72,7 @@ class RadioPlayerService extends ChangeNotifier {
 
   /// Startet die Wiedergabe eines Senders sofort (unabhängig von Favoriten).
   Future<void> playStation(RadioStation station) async {
+    await _trackOrder.ensureLoaded();
     _currentStation = station;
     _errorMessage = null;
     _artist = null;
@@ -85,30 +102,86 @@ class RadioPlayerService extends ChangeNotifier {
   }
 
   void _startIcyListener(String url) {
-    _icySub = watchIcyStreamTitle(url).listen((streamTitle) {
-      _rawStreamTitle = streamTitle;
-      _parseStreamTitle(streamTitle);
-      notifyListeners();
-    });
+    _icySub = watchIcyStreamTitle(url).listen(_handleStreamTitle);
   }
 
-  void _parseStreamTitle(String streamTitle) {
-    final cleaned = streamTitle.trim();
-    const separators = [' - ', ' – ', '|', ' / '];
-    for (final sep in separators) {
-      final idx = cleaned.indexOf(sep);
-      if (idx > 0 && idx < cleaned.length - sep.length) {
-        final left = cleaned.substring(0, idx).trim();
-        final right = cleaned.substring(idx + sep.length).trim();
-        if (left.isNotEmpty && right.isNotEmpty) {
-          _artist = left;
-          _track = right;
-          return;
-        }
+  Future<void>? _handleStreamTitle(String streamTitle) {
+    if (_disposed) return null;
+    _rawStreamTitle = streamTitle;
+    final pending = _applyStreamTitle(streamTitle);
+    notifyListeners();
+    return pending;
+  }
+
+  /// Ordnet die beiden Hälften des `StreamTitle` zu. Ist die Reihenfolge des
+  /// Senders noch unbekannt, läuft parallel eine Erkennung und die Anzeige
+  /// wird korrigiert, sobald sie vorliegt.
+  Future<void>? _applyStreamTitle(String streamTitle) {
+    final station = _currentStation;
+    final stationUuid = station?.stationUuid ?? '';
+    final knownOrder = stationUuid.isEmpty
+        ? null
+        : _trackOrder.orderFor(stationUuid);
+
+    final parsed = parseStreamTitle(streamTitle, titleFirst: knownOrder);
+    _artist = parsed.artist;
+    _track = parsed.track;
+
+    if (!parsed.hasTwoParts || stationUuid.isEmpty) return null;
+
+    // Unbekannte Reihenfolge erkennen; eine gespeicherte Reihenfolge einmal
+    // pro Sitzung gegenprüfen, damit falsch gelernte Werte sich selbst
+    // korrigieren.
+    final needsLookup =
+        knownOrder == null || !_verifiedOrderStations.contains(stationUuid);
+    if (!needsLookup) return null;
+
+    final attempts = _orderLookupAttempts[stationUuid] ?? 0;
+    if (attempts >= _maxOrderLookupsPerStation) return null;
+    if (!_pendingOrderLookups.add(stationUuid)) return null;
+    _orderLookupAttempts[stationUuid] = attempts + 1;
+
+    return _resolveTrackOrder(
+      stationUuid: stationUuid,
+      streamTitle: streamTitle,
+      left: parsed.left!,
+      right: parsed.right!,
+    );
+  }
+
+  Future<void> _resolveTrackOrder({
+    required String stationUuid,
+    required String streamTitle,
+    required String left,
+    required String right,
+  }) async {
+    try {
+      final titleFirst = await _trackOrder.resolveOrder(left, right);
+      if (titleFirst == null || _disposed) return;
+      _verifiedOrderStations.add(stationUuid);
+      if (_trackOrder.orderFor(stationUuid) != titleFirst) {
+        await _trackOrder.remember(stationUuid, titleFirst: titleFirst);
       }
+      if (_disposed) return;
+      // Nur korrigieren, wenn inzwischen derselbe Sender und Titel läuft.
+      if (_rawStreamTitle != streamTitle) return;
+      if (_currentStation?.stationUuid != stationUuid) return;
+
+      final parsed = parseStreamTitle(streamTitle, titleFirst: titleFirst);
+      if (parsed.artist == _artist && parsed.track == _track) return;
+      _artist = parsed.artist;
+      _track = parsed.track;
+      notifyListeners();
+    } finally {
+      _pendingOrderLookups.remove(stationUuid);
     }
-    _artist = null;
-    _track = cleaned;
+  }
+
+  /// Testhilfe: speist einen `StreamTitle` ein, ohne einen echten Stream zu
+  /// öffnen, und wartet eine eventuelle Reihenfolge-Erkennung ab.
+  @visibleForTesting
+  Future<void> debugHandleStreamTitle(String streamTitle) async {
+    await _handleStreamTitle(streamTitle);
   }
 
   /// Pausiert oder setzt die Wiedergabe fort.
@@ -138,6 +211,8 @@ class RadioPlayerService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _trackOrder.dispose();
     _playingSub?.cancel();
     _bufferingSub?.cancel();
     _errorSub?.cancel();
