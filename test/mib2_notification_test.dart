@@ -161,7 +161,7 @@ void main() {
     await removeHost(tester);
   });
 
-  testWidgets('Mehrere Meldungen werden nacheinander angezeigt', (
+  testWidgets('Mehrere Meldungen werden gleichzeitig untereinander angezeigt', (
     tester,
   ) async {
     final service = NotificationService();
@@ -169,21 +169,60 @@ void main() {
 
     service.show('Erste Meldung', duration: const Duration(seconds: 5));
     service.show('Zweite Meldung', duration: const Duration(seconds: 5));
+    service.show('Dritte Meldung', duration: const Duration(seconds: 5));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Erste Meldung'), findsOneWidget);
+    // Alle drei erscheinen sofort, die neueste steht oben.
+    final yDritte = tester.getTopLeft(find.text('Dritte Meldung')).dy;
+    final yZweite = tester.getTopLeft(find.text('Zweite Meldung')).dy;
+    final yErste = tester.getTopLeft(find.text('Erste Meldung')).dy;
+    expect(yDritte, lessThan(yZweite));
+    expect(yZweite, lessThan(yErste));
+
+    await removeHost(tester);
+  });
+
+  testWidgets('Es werden höchstens drei Meldungen gestapelt', (tester) async {
+    final service = NotificationService();
+    await pumpHost(tester, service);
+
+    for (final label in ['Eins', 'Zwei', 'Drei', 'Vier']) {
+      service.show(label, duration: const Duration(seconds: 5));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Eins'), findsNothing);
+    expect(find.text('Zwei'), findsOneWidget);
+    expect(find.text('Drei'), findsOneWidget);
+    expect(find.text('Vier'), findsOneWidget);
+
+    // Neueste Meldung ganz oben.
+    final yVier = tester.getTopLeft(find.text('Vier')).dy;
+    final yDrei = tester.getTopLeft(find.text('Drei')).dy;
+    final yZwei = tester.getTopLeft(find.text('Zwei')).dy;
+    expect(yVier, lessThan(yDrei));
+    expect(yDrei, lessThan(yZwei));
+
+    await removeHost(tester);
+  });
+
+  testWidgets('Antippen schließt nur die angetippte Meldung', (tester) async {
+    final service = NotificationService();
+    await pumpHost(tester, service);
+
+    service.show('Erste Meldung', duration: const Duration(seconds: 5));
+    service.show('Zweite Meldung', duration: const Duration(seconds: 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Zweite Meldung'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
     expect(find.text('Zweite Meldung'), findsNothing);
-
-    // Antippen blendet die erste Meldung aus, danach folgt die zweite.
-    await tester.tap(find.text('Erste Meldung'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('Erste Meldung'), findsNothing);
-    expect(find.text('Zweite Meldung'), findsOneWidget);
+    expect(find.text('Erste Meldung'), findsOneWidget);
 
     await removeHost(tester);
   });

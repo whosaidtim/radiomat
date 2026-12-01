@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import '../../services/settings_service.dart';
 import '../mib2/mib2_pagination_dots.dart';
 import '../player_actions.dart';
 import 'rns315_arc_favorites.dart';
+import 'rns315_arc_geometry.dart';
 import 'rns315_bottom_bar.dart';
 
 /// Hauptansicht (Radio-Player) im RNS-315-Stil.
@@ -173,6 +175,38 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                 final sub1Size = (areaW * 0.021).clamp(13.0, 24.0);
                 final sub2Size = (areaW * 0.018).clamp(11.0, 20.0);
 
+                final metrics = Rns315ArcMetrics.compute(
+                  width: areaW,
+                  height: areaH,
+                );
+
+                // Der Bogen wird oberhalb der Seitenpunkte zentriert. So
+                // entsteht oben und unten ein gleichmäßiger Rand, statt dass
+                // der Bogen oben klebt und unten eine große Lücke bleibt.
+                const dotsZone = 32.0;
+                final stageTop = math.max(
+                  6.0,
+                  (areaH - dotsZone - metrics.bandHeight) / 2,
+                );
+                final geometry = Rns315ArcGeometry(
+                  diameter: metrics.diameter,
+                  radiusX: metrics.radiusX,
+                  radiusY: metrics.radiusY,
+                  angles: metrics.angles,
+                  center: Offset(
+                    areaW / 2,
+                    stageTop +
+                        metrics.radiusY * metrics.maxSin +
+                        metrics.diameter / 2,
+                  ),
+                );
+
+                final displayTop =
+                    stageTop +
+                    metrics.sideBottomOffset +
+                    (areaH * 0.012).clamp(4.0, 14.0);
+                final displayInset = math.max(areaW * 0.20, (areaW - 760) / 2);
+
                 return Stack(
                   fit: StackFit.expand,
                   children: [
@@ -239,6 +273,7 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                               );
                             },
                             customStations: customStations,
+                            geometry: geometry,
                           );
                         },
                       ),
@@ -246,9 +281,9 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
 
                     // Zentrale Player-Anzeige zwischen den Favoriten-Kreisen.
                     Positioned(
-                      left: areaW * 0.18,
-                      right: areaW * 0.18,
-                      top: areaH * 0.42,
+                      left: displayInset,
+                      right: displayInset,
+                      top: displayTop,
                       child: IgnorePointer(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -300,19 +335,21 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                         ),
                       ),
                     ),
+
+                    // Seiten-Indikatoren wie im Discover Media am unteren Rand.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Mib2PaginationDots(
+                        pageCount: pageCount,
+                        currentPage: _currentPage,
+                        onDotTap: _goToPage,
+                      ),
+                    ),
                   ],
                 );
               },
-            ),
-          ),
-
-          // Seiten-Indikatoren wie im Discover Media.
-          Padding(
-            padding: EdgeInsets.only(bottom: (h * 0.012).clamp(6.0, 16.0)),
-            child: Mib2PaginationDots(
-              pageCount: pageCount,
-              currentPage: _currentPage,
-              onDotTap: _goToPage,
             ),
           ),
 

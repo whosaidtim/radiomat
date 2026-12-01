@@ -98,7 +98,8 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 - **VW-artige Benachrichtigungen**: schweben von oben herein und zeigen am unteren Rand
   eine Linie, die mittig in beide Richtungen wächst. Der Typ bestimmt Icon und Farbe:
   Haken in Hellgrün (Erfolg), Info in Weiß, Ausrufezeichen in Gelb (Warnung) oder Rot
-  (Fehler/Stream-Abbruch). Mehrere Meldungen werden nacheinander angezeigt.
+  (Fehler/Stream-Abbruch). Bis zu drei Meldungen werden gleichzeitig untereinander
+  gestapelt – die neueste immer ganz oben.
 
 ### 🎨 Cockpit-Themes
 

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,11 +7,14 @@ import '../../services/ambient_provider.dart';
 import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../mib2/mib2_station_logo.dart';
+import 'rns315_arc_geometry.dart';
 
 /// Favoriten im RNS-315-Stil: sechs kreisrunde Senderlogos, die auf einem
 /// Halbkreis um die zentrale Player-Anzeige angeordnet sind.
 ///
 /// Belegte Plätze zeigen das Senderlogo, leere Plätze die Platznummer.
+/// Die Positionen kommen aus [Rns315ArcGeometry], damit Anzeige und Bogen
+/// exakt dieselbe Geometrie verwenden.
 class Rns315ArcFavorites extends StatelessWidget {
   final int pageIndex;
   final int? activeSlotIndex;
@@ -21,6 +22,7 @@ class Rns315ArcFavorites extends StatelessWidget {
   final void Function(int slotIndex)? onSlotTap;
   final void Function(int slotIndex)? onSlotLongPress;
   final CustomStationsService customStations;
+  final Rns315ArcGeometry geometry;
 
   const Rns315ArcFavorites({
     super.key,
@@ -30,11 +32,8 @@ class Rns315ArcFavorites extends StatelessWidget {
     this.onSlotTap,
     this.onSlotLongPress,
     required this.customStations,
+    required this.geometry,
   });
-
-  /// Winkel der sechs Plätze auf dem Halbkreis (0° = rechts, 90° = oben).
-  /// Platz 1 liegt unten links, Platz 6 unten rechts.
-  static const List<double> _angles = [160, 132, 104, 76, 48, 20];
 
   @override
   Widget build(BuildContext context) {
@@ -47,61 +46,57 @@ class Rns315ArcFavorites extends StatelessWidget {
     }
 
     final page = favorites.pages[pageIndex];
+    final diameter = geometry.diameter;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        final diameter = (math.min(w, h) * 0.155).clamp(34.0, 118.0);
-
-        final cx = w / 2;
-        final cy = h * 0.95;
-        final rx = math.max(diameter, w / 2 - diameter * 0.85);
-        final ry = math.max(diameter, h * 0.84);
-
-        Widget nodeFor(int index) {
-          final radians = _angles[index] * math.pi / 180;
-          final left = cx + rx * math.cos(radians) - diameter / 2;
-          final top = cy - ry * math.sin(radians) - diameter / 2;
-          return Positioned(
-            left: left,
-            top: top,
-            width: diameter,
-            height: diameter,
-            child: _RnsFavoriteNode(
-              slot: page.slots[index],
-              slotIndex: index,
-              diameter: diameter,
-              isActive: index == activeSlotIndex,
-              isFlashing: index == flashSlotIndex,
-              primaryColor: ambient.colors.primary,
-              customStations: customStations,
-              onTap: () => onSlotTap?.call(index),
-              onLongPress: () => onSlotLongPress?.call(index),
-            ),
-          );
-        }
-
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _ArcRailPainter(
-                    center: Offset(cx, cy),
-                    radiusX: rx,
-                    radiusY: ry,
-                    color: ambient.colors.primary.withAlpha(70),
-                  ),
-                ),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _ArcRailPainter(
+                geometry: geometry,
+                color: ambient.colors.primary.withAlpha(70),
               ),
             ),
-            for (var index = 0; index < FavoritesPage.slotsPerPage; index++)
-              nodeFor(index),
-          ],
-        );
-      },
+          ),
+        ),
+        for (var index = 0; index < FavoritesPage.slotsPerPage; index++)
+          _nodeFor(
+            index: index,
+            slot: page.slots[index],
+            diameter: diameter,
+            primaryColor: ambient.colors.primary,
+            customStations: customStations,
+          ),
+      ],
+    );
+  }
+
+  Widget _nodeFor({
+    required int index,
+    required FavoriteSlot slot,
+    required double diameter,
+    required Color primaryColor,
+    required CustomStationsService customStations,
+  }) {
+    final center = geometry.centerOfSlot(index);
+    return Positioned(
+      left: center.dx - diameter / 2,
+      top: center.dy - diameter / 2,
+      width: diameter,
+      height: diameter,
+      child: _RnsFavoriteNode(
+        slot: slot,
+        slotIndex: index,
+        diameter: diameter,
+        isActive: index == activeSlotIndex,
+        isFlashing: index == flashSlotIndex,
+        primaryColor: primaryColor,
+        customStations: customStations,
+        onTap: () => onSlotTap?.call(index),
+        onLongPress: () => onSlotLongPress?.call(index),
+      ),
     );
   }
 }
@@ -196,17 +191,10 @@ class _RnsFavoriteNode extends StatelessWidget {
 
 /// Zeichnet die dezente Führungsschiene, auf der die Favoriten-Kreise liegen.
 class _ArcRailPainter extends CustomPainter {
-  final Offset center;
-  final double radiusX;
-  final double radiusY;
+  final Rns315ArcGeometry geometry;
   final Color color;
 
-  const _ArcRailPainter({
-    required this.center,
-    required this.radiusX,
-    required this.radiusY,
-    required this.color,
-  });
+  const _ArcRailPainter({required this.geometry, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -215,23 +203,29 @@ class _ArcRailPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
+
     final rect = Rect.fromCenter(
-      center: center,
-      width: radiusX * 2,
-      height: radiusY * 2,
+      center: geometry.center,
+      width: geometry.radiusX * 2,
+      height: geometry.radiusY * 2,
     );
     // Entspricht 20° bis 160° im mathematischen Winkelmaß (Bildschirm-Y
     // zeigt nach unten, daher negativer Startwinkel).
-    const start = -160 * math.pi / 180;
-    const sweep = 140 * math.pi / 180;
-    canvas.drawArc(rect, start, sweep, false, paint);
+    canvas.drawArc(
+      rect,
+      -Rns315ArcMetrics.startAngle,
+      Rns315ArcMetrics.startAngle - Rns315ArcMetrics.endAngle,
+      false,
+      paint,
+    );
   }
 
   @override
   bool shouldRepaint(covariant _ArcRailPainter oldDelegate) {
-    return oldDelegate.center != center ||
-        oldDelegate.radiusX != radiusX ||
-        oldDelegate.radiusY != radiusY ||
+    return oldDelegate.geometry.center != geometry.center ||
+        oldDelegate.geometry.radiusX != geometry.radiusX ||
+        oldDelegate.geometry.radiusY != geometry.radiusY ||
+        oldDelegate.geometry.angles != geometry.angles ||
         oldDelegate.color != color;
   }
 }

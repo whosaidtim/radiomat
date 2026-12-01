@@ -14,6 +14,7 @@ import 'package:radiomat/services/settings_service.dart';
 import 'package:radiomat/themes/mib2/mib2_pagination_dots.dart';
 import 'package:radiomat/themes/mib2/mib2_station_logo.dart';
 import 'package:radiomat/themes/rns315/rns315_arc_favorites.dart';
+import 'package:radiomat/themes/rns315/rns315_arc_geometry.dart';
 import 'package:radiomat/themes/rns315/rns315_radio_player_view.dart';
 import 'package:radiomat/themes/rns315/rns315_bottom_bar.dart';
 import 'package:radiomat/themes/rns315/rns315_theme.dart';
@@ -70,6 +71,17 @@ void main() {
 
     final favorites = FavoritesService();
     final customStations = CustomStationsService();
+    final metrics = Rns315ArcMetrics.compute(
+      width: size.width,
+      height: size.height,
+    );
+    final geometry = Rns315ArcGeometry(
+      diameter: metrics.diameter,
+      radiusX: metrics.radiusX,
+      radiusY: metrics.radiusY,
+      angles: metrics.angles,
+      center: Offset(size.width / 2, size.height * 0.7),
+    );
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -84,6 +96,7 @@ void main() {
               child: Rns315ArcFavorites(
                 pageIndex: 0,
                 customStations: customStations,
+                geometry: geometry,
               ),
             ),
           ),
@@ -98,6 +111,95 @@ void main() {
     }
     return favorites;
   }
+
+  test('Bogen wird im Hochformat nicht übermäßig gestreckt', () {
+    final metrics = Rns315ArcMetrics.compute(width: 380, height: 760);
+    expect(metrics.radiusY / metrics.radiusX, lessThanOrEqualTo(2.8));
+    expect(metrics.diameter, greaterThan(36));
+  });
+
+  test('Favoriten sind gleichmäßig entlang des Bogens verteilt', () {
+    final metrics = Rns315ArcMetrics.compute(width: 380, height: 760);
+    final geometry = Rns315ArcGeometry(
+      diameter: metrics.diameter,
+      radiusX: metrics.radiusX,
+      radiusY: metrics.radiusY,
+      angles: metrics.angles,
+      center: Offset.zero,
+    );
+    final centers = [
+      for (var i = 0; i < Rns315ArcMetrics.slotCount; i++)
+        geometry.centerOfSlot(i),
+    ];
+    final chords = [
+      for (var i = 0; i < centers.length - 1; i++)
+        (centers[i + 1] - centers[i]).distance,
+    ];
+    final average = chords.reduce((a, b) => a + b) / chords.length;
+    for (final chord in chords) {
+      expect((chord - average).abs() / average, lessThan(0.12));
+    }
+  });
+
+  test('Bogen-Geometrie bleibt bei allen Fenstergrößen gültig', () {
+    for (var width = 80.0; width <= 2000; width += 21) {
+      for (var height = 80.0; height <= 1400; height += 27) {
+        final metrics = Rns315ArcMetrics.compute(width: width, height: height);
+        final reason = '${width.round()} x ${height.round()}';
+        expect(metrics.angles, hasLength(6), reason: reason);
+        for (final angle in metrics.angles) {
+          expect(angle.isFinite, isTrue, reason: reason);
+          expect(
+            angle,
+            inInclusiveRange(
+              Rns315ArcMetrics.endAngle,
+              Rns315ArcMetrics.startAngle,
+            ),
+            reason: reason,
+          );
+        }
+        expect(metrics.bandHeight.isFinite, isTrue, reason: reason);
+        expect(metrics.bandHeight, greaterThan(0), reason: reason);
+      }
+    }
+  });
+
+  testWidgets('Player übersteht das Verkleinern des Fensters', (tester) async {
+    MediaKit.ensureInitialized();
+    tester.view.physicalSize = const Size(900, 620);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AmbientProvider()),
+          ChangeNotifierProvider(create: (_) => FavoritesService()),
+          ChangeNotifierProvider(create: (_) => CustomStationsService()),
+          ChangeNotifierProvider(create: (_) => LogoCacheService()),
+          ChangeNotifierProvider(create: (_) => SettingsService()),
+          ChangeNotifierProvider(create: (_) => RadioPlayerService()),
+        ],
+        child: const MaterialApp(home: Scaffold(body: Rns315RadioPlayerView())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    const sizes = [
+      Size(600, 300),
+      Size(400, 240),
+      Size(260, 500),
+      Size(180, 320),
+      Size(140, 140),
+      Size(900, 280),
+      Size(320, 200),
+    ];
+    for (final size in sizes) {
+      tester.view.physicalSize = size;
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.takeException(), isNull, reason: 'Größe $size');
+    }
+  });
 
   testWidgets('Leere Plätze zeigen die Nummern auf einem Halbkreis', (
     tester,

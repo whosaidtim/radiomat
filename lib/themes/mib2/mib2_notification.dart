@@ -21,33 +21,40 @@ extension on RadiomatNotificationType {
   };
 }
 
-/// Overlay im VW-/MIB2-Stil: Benachrichtigungen schweben von oben herein,
-/// kurz vor dem Ende der Einblendung wächst die farbige Linie am unteren
-/// Rand mittig in beide Richtungen.
+/// Eine aktive Benachrichtigung inklusive eindeutiger Kennung, damit die
+/// Karten beim Stapeln stabil zugeordnet bleiben.
+class _NoticeItem {
+  final int id;
+  final RadiomatNotification notification;
+
+  const _NoticeItem(this.id, this.notification);
+}
+
+/// Overlay im VW-/MIB2-Stil: Benachrichtigungen schweben schnell von oben
+/// herein und stapeln sich untereinander – die neueste immer ganz oben.
+///
+/// Es werden höchstens [maxVisible] Meldungen gleichzeitig angezeigt. Kommt
+/// eine weitere hinzu, verschwindet die älteste am unteren Ende des Stapels.
 class Mib2NotificationHost extends StatefulWidget {
   const Mib2NotificationHost({super.key});
+
+  /// Maximale Anzahl gleichzeitig sichtbarer Benachrichtigungen.
+  static const int maxVisible = 3;
 
   @override
   State<Mib2NotificationHost> createState() => _Mib2NotificationHostState();
 }
 
-class _Mib2NotificationHostState extends State<Mib2NotificationHost>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _Mib2NotificationHostState extends State<Mib2NotificationHost> {
   StreamSubscription<RadiomatNotification>? _subscription;
 
-  final List<RadiomatNotification> _queue = [];
-  RadiomatNotification? _current;
-  Timer? _holdTimer;
-  bool _dismissing = false;
+  /// Neueste Meldung zuerst.
+  final List<_NoticeItem> _active = [];
+  int _nextId = 0;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
     _subscription = context.read<NotificationService>().notifications.listen(
       _onNotification,
     );
@@ -55,54 +62,101 @@ class _Mib2NotificationHostState extends State<Mib2NotificationHost>
 
   @override
   void dispose() {
-    _holdTimer?.cancel();
     _subscription?.cancel();
-    _controller.dispose();
     super.dispose();
   }
 
   void _onNotification(RadiomatNotification notification) {
-    _queue.add(notification);
-    if (_current == null && !_dismissing) {
-      _showNext();
-    }
-  }
-
-  void _showNext() {
-    if (!mounted || _queue.isEmpty) return;
-    final next = _queue.removeAt(0);
-    setState(() {
-      _current = next;
-      _dismissing = false;
-    });
-    _controller.forward(from: 0).then((_) {
-      if (!mounted || _current != next) return;
-      _holdTimer?.cancel();
-      _holdTimer = Timer(next.duration, _dismiss);
-    });
-  }
-
-  Future<void> _dismiss() async {
-    if (_dismissing || _current == null) return;
-    _holdTimer?.cancel();
-    _dismissing = true;
-    await _controller.reverse();
     if (!mounted) return;
-    setState(() => _current = null);
-    _dismissing = false;
-    if (_queue.isNotEmpty) {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      if (mounted) _showNext();
+    setState(() {
+      _active.insert(0, _NoticeItem(_nextId++, notification));
+      while (_active.length > Mib2NotificationHost.maxVisible) {
+        _active.removeLast();
+      }
+    });
+  }
+
+  void _remove(_NoticeItem item) {
+    if (!mounted || !_active.contains(item)) return;
+    setState(() => _active.remove(item));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_active.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in _active)
+            _FloatingNotification(
+              key: ObjectKey(item),
+              notification: item.notification,
+              onClosed: () => _remove(item),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Einzelne Benachrichtigungskarte. Sie blendet sich selbst ein, hält sich
+/// für die gewünschte Dauer und blendet sich anschließend wieder aus.
+class _FloatingNotification extends StatefulWidget {
+  final RadiomatNotification notification;
+  final VoidCallback onClosed;
+
+  const _FloatingNotification({
+    super.key,
+    required this.notification,
+    required this.onClosed,
+  });
+
+  @override
+  State<_FloatingNotification> createState() => _FloatingNotificationState();
+}
+
+class _FloatingNotificationState extends State<_FloatingNotification>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  Timer? _holdTimer;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+    _controller.forward();
+    _holdTimer = Timer(widget.notification.duration, _close);
+  }
+
+  @override
+  void dispose() {
+    _holdTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    if (_closing) return;
+    _closing = true;
+    _holdTimer?.cancel();
+    await _controller.reverse();
+    if (mounted) {
+      widget.onClosed();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final notification = _current;
-    if (notification == null) {
-      return const SizedBox.shrink();
-    }
-
+    final notification = widget.notification;
     final curved = CurvedAnimation(
       parent: _controller,
       curve: Curves.easeOutCubic,
@@ -113,102 +167,107 @@ class _Mib2NotificationHostState extends State<Mib2NotificationHost>
       curve: const Interval(0.55, 1, curve: Curves.easeOutCubic),
     );
 
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(0, -1.15),
-        end: Offset.zero,
-      ).animate(curved),
-      child: FadeTransition(
-        opacity: curved,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: GestureDetector(
-                onTap: _dismiss,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF333333), Color(0xFF232323)],
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white.withAlpha(20)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(130),
-                        blurRadius: 22,
-                        offset: const Offset(0, 10),
+    return SizeTransition(
+      sizeFactor: curved,
+      axisAlignment: -1,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, -0.25),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: GestureDetector(
+                  onTap: _close,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF333333), Color(0xFF232323)],
                       ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Stack(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 18, 19),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                notification.type.icon,
-                                size: 34,
-                                color: notification.type.color,
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      notification.message,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.25,
-                                      ),
-                                    ),
-                                    if (notification.detail != null) ...[
-                                      const SizedBox(height: 4),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white.withAlpha(20)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withAlpha(130),
+                          blurRadius: 22,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 18, 19),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  notification.type.icon,
+                                  size: 34,
+                                  color: notification.type.color,
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
                                       Text(
-                                        notification.detail!,
-                                        style: TextStyle(
-                                          color: Colors.white.withAlpha(175),
-                                          fontSize: 13,
-                                          height: 1.3,
+                                        notification.message,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                          height: 1.25,
                                         ),
                                       ),
+                                      if (notification.detail != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          notification.detail!,
+                                          style: TextStyle(
+                                            color: Colors.white.withAlpha(175),
+                                            fontSize: 13,
+                                            height: 1.3,
+                                          ),
+                                        ),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: 3,
-                          child: AnimatedBuilder(
-                            animation: lineProgress,
-                            builder: (context, _) => Align(
-                              alignment: Alignment.center,
-                              child: FractionallySizedBox(
-                                widthFactor: lineProgress.value,
-                                child: Container(
-                                  color: notification.type.color,
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: 3,
+                            child: AnimatedBuilder(
+                              animation: lineProgress,
+                              builder: (context, _) => Align(
+                                alignment: Alignment.center,
+                                child: FractionallySizedBox(
+                                  widthFactor: lineProgress.value,
+                                  child: Container(
+                                    color: notification.type.color,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
