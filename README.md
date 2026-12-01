@@ -144,15 +144,18 @@ Radiomat sucht Logos aus mehreren kostenlosen Quellen und zeigt sie progressiv a
 
 ### ⚙️ Setup
 
-Das Setup ist als zweispaltige Kachel-Übersicht im Fahrzeug-Stil aufgebaut. Jede Unterseite
-zeigt oben eine anklickbare Pfad-Navigation („Einstellungen › Farben“) und führt über den
-Zurück-Pfeil zur Übersicht bzw. zum Player.
+Das Setup ist zweigeteilt wie im Fahrzeug-Display: links eine dunkle Kategorie-Leiste mit
+gruppierten Reitern, rechts die jeweilige Seite mit schlichten, leicht abgerundeten Bedienflächen in
+neutralem Dunkelgrau (leicht heller als der Hintergrund). Auf schmalen
+Bildschirmen erscheint zuerst nur eine moderne, dunkel eingefärbte Kategorie-Übersicht;
+die Seite öffnet sich erst per Antippen.
 
-- **Farben** – Ambientebeleuchtung, Presets und Color-Picker
-- **Anzeigereihenfolge** – die drei Zeilen der Player-Anzeige
-- **Eigene Sender** – anlegen, bearbeiten, löschen
-- **Favoriten-Seiten** – Seitenanzahl mit `−` / `+`, Anzeige `x / 18` und „Alle Favoriten löschen“ mit rot pulsierender Sicherheitsabfrage
-- **Backup** – Export und Import der kompletten Konfiguration
+- **Darstellung** – **Farben** (Ambientebeleuchtung, Presets, Color-Picker) und
+  **Anzeigereihenfolge** (die drei Zeilen der Player-Anzeige)
+- **Inhalte** – **Eigene Sender** (anlegen, bearbeiten, löschen) und **Favoriten**
+  (Seitenanzahl mit `−` / `+`, Anzeige `x / 18` und „Alle Favoriten löschen“ mit rot
+  pulsierender Sicherheitsabfrage)
+- **Sicherung** – **Backup** mit Export und Import der kompletten Konfiguration
 
 ### ➕ Eigene Sender & Überschreibungen
 

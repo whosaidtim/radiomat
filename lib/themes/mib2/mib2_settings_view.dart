@@ -13,40 +13,50 @@ import '../../services/settings_service.dart';
 import 'mib2_custom_station_dialog.dart';
 import 'mib2_station_logo.dart';
 
-/// Helle, leicht eingefärbte Bedienflächen im Stil der Fahrzeug-Einstellungen.
-const Color _tileBase = Color(0xFFF3F1ED);
-const Color _tileInk = Color(0xFF151515);
-const BorderRadius _tileRadius = BorderRadius.all(Radius.circular(6));
+/// Schlichte, dunkle Bedienflächen: nur leicht heller als der Hintergrund
+/// (#1A1A1A), ohne Farbstich und ohne Rundung.
+const Color _tileBase = Color(0xFF262626);
+const Color _tileInk = Color(0xFFEDEDED);
+const Color _tileInkSoft = Color(0xFFB4B4B4);
+const BorderRadius _tileRadius = BorderRadius.all(Radius.circular(9));
 
-/// Mischt einen Hauch der Akzentfarbe in die helle Grundfläche.
-Color _setupSurface(Color accent, {int tint = 14}) {
-  return Color.alphaBlend(accent.withAlpha(tint), _tileBase);
-}
-
-/// Einzelne Einstellungs-Seite innerhalb des Setups.
-enum _SettingsPage { root, colors, display, customStations, favorites, backup }
+/// Einzelne Kategorie innerhalb der Einstellungen.
+enum _SettingsPage { colors, display, customStations, favorites, backup }
 
 extension on _SettingsPage {
-  String get title {
-    switch (this) {
-      case _SettingsPage.root:
-        return 'Einstellungen';
-      case _SettingsPage.colors:
-        return 'Farben';
-      case _SettingsPage.display:
-        return 'Anzeigereihenfolge';
-      case _SettingsPage.customStations:
-        return 'Eigene Sender';
-      case _SettingsPage.favorites:
-        return 'Favoriten-Seiten';
-      case _SettingsPage.backup:
-        return 'Backup';
-    }
-  }
+  String get title => switch (this) {
+    _SettingsPage.colors => 'Farben',
+    _SettingsPage.display => 'Anzeigereihenfolge',
+    _SettingsPage.customStations => 'Eigene Sender',
+    _SettingsPage.favorites => 'Favoriten-Seiten',
+    _SettingsPage.backup => 'Backup',
+  };
+
+  String get subtitle => switch (this) {
+    _SettingsPage.colors => 'Ambientebeleuchtung, Presets & Color-Picker',
+    _SettingsPage.display => 'Zeilen der Player-Anzeige',
+    _SettingsPage.customStations => 'Anlegen, bearbeiten, löschen',
+    _SettingsPage.favorites => 'Seitenanzahl & alle Favoriten löschen',
+    _SettingsPage.backup => 'Export & Import als .radiomat',
+  };
+
+  String get group => switch (this) {
+    _SettingsPage.colors || _SettingsPage.display => 'Darstellung',
+    _SettingsPage.customStations || _SettingsPage.favorites => 'Inhalte',
+    _SettingsPage.backup => 'Sicherung',
+  };
+
+  IconData get icon => switch (this) {
+    _SettingsPage.colors => Icons.palette_outlined,
+    _SettingsPage.display => Icons.format_list_bulleted_rounded,
+    _SettingsPage.customStations => Icons.radio_rounded,
+    _SettingsPage.favorites => Icons.grid_view_rounded,
+    _SettingsPage.backup => Icons.settings_backup_restore_rounded,
+  };
 }
 
-/// Einstellungsbereich im MIB2-Stil: zweispaltige Kachel-Übersicht wie im
-/// Fahrzeug-Display, Unterseiten mit Pfad-Navigation ("Einstellungen › …").
+/// Einstellungen im MIB2-Stil: dunkle Kategorie-Leiste am linken Rand,
+/// rechts die jeweilige Seite mit den hellen Bedienflächen.
 class Mib2SettingsView extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -57,19 +67,29 @@ class Mib2SettingsView extends StatefulWidget {
 }
 
 class _Mib2SettingsViewState extends State<Mib2SettingsView> {
-  _SettingsPage _page = _SettingsPage.root;
+  _SettingsPage _page = _SettingsPage.colors;
+
+  /// Auf schmalen Bildschirmen wird zuerst nur die Kategorie-Übersicht
+  /// angezeigt; der Inhalt öffnet sich erst nach dem Antippen.
+  bool _compactContentVisible = false;
 
   void _openPage(_SettingsPage page) {
-    if (_page == page) return;
-    setState(() => _page = page);
+    if (_page == page && _compactContentVisible) return;
+    setState(() {
+      _page = page;
+      _compactContentVisible = true;
+    });
   }
 
-  void _handleBack() {
-    if (_page == _SettingsPage.root) {
-      widget.onBack?.call();
-    } else {
-      setState(() => _page = _SettingsPage.root);
+  bool _isCompact(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 720;
+
+  void _handleBack(BuildContext context) {
+    if (_isCompact(context) && _compactContentVisible) {
+      setState(() => _compactContentVisible = false);
+      return;
     }
+    widget.onBack?.call();
   }
 
   EdgeInsets _pagePadding(BuildContext context) {
@@ -83,45 +103,70 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     final settings = context.watch<SettingsService>();
     final customStations = context.watch<CustomStationsService>();
     final favorites = context.watch<FavoritesService>();
+    final Color primary = ambient.colors.primary;
+
+    final Widget currentPage = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.03, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        fit: StackFit.expand,
+        children: [...previousChildren, ?currentChild],
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(_page),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 980),
+            child: _buildCurrentPage(
+              context,
+              ambient,
+              settings,
+              customStations,
+              favorites,
+            ),
+          ),
+        ),
+      ),
+    );
 
     return Column(
       children: [
-        _buildHeader(context, ambient.colors.primary),
+        _buildHeader(context, primary),
         Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final curved = CurvedAnimation(
-                parent: animation,
-                curve: Curves.easeOutCubic,
-              );
-              return FadeTransition(
-                opacity: curved,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0.035, 0),
-                    end: Offset.zero,
-                  ).animate(curved),
-                  child: child,
-                ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Auf schmalen Bildschirmen erscheint zuerst nur die
+              // Kategorie-Übersicht; der Inhalt öffnet sich per Antippen.
+              if (constraints.maxWidth < 720) {
+                return _compactContentVisible
+                    ? currentPage
+                    : _buildCompactOverview(context);
+              }
+              return Row(
+                children: [
+                  SizedBox(width: 250, child: _buildSidebar(context)),
+                  Expanded(child: currentPage),
+                ],
               );
             },
-            layoutBuilder: (currentChild, previousChildren) => Stack(
-              fit: StackFit.expand,
-              children: [...previousChildren, ?currentChild],
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(_page),
-              child: _buildCurrentPage(
-                context,
-                ambient,
-                settings,
-                customStations,
-                favorites,
-              ),
-            ),
           ),
         ),
       ],
@@ -129,67 +174,33 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
   }
 
   Widget _buildHeader(BuildContext context, Color primary) {
-    final bool isRoot = _page == _SettingsPage.root;
+    final bool showPageTitle = _isCompact(context) && _compactContentVisible;
     return Column(
       children: [
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 10, 8),
           child: Row(
             children: [
+              Icon(Icons.tune_rounded, size: 20, color: primary),
+              const SizedBox(width: 10),
               Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isRoot)
-                        const Text(
-                          'Einstellungen',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        )
-                      else ...[
-                        _BreadcrumbLink(
-                          label: 'Einstellungen',
-                          color: primary,
-                          onTap: () => _openPage(_SettingsPage.root),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            '›',
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 20,
-                              height: 1,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          _page.title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ],
+                child: Text(
+                  showPageTitle ? _page.title : 'Einstellungen',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               Tooltip(
-                message: isRoot
-                    ? 'Zurück zum Player'
-                    : 'Zurück zu Einstellungen',
+                message: showPageTitle
+                    ? 'Zurück zu den Kategorien'
+                    : 'Zurück zum Player',
                 child: _PressableSurface(
-                  onTap: _handleBack,
-                  accentColor: primary,
+                  onTap: () => _handleBack(context),
                   padding: EdgeInsets.zero,
                   borderRadius: _tileRadius,
                   child: const SizedBox(
@@ -211,6 +222,89 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     );
   }
 
+  /// Kategorie-Leiste für breite Fenster: Gruppen-Überschriften mit den
+  /// einzelnen Reitern; der aktive Reiter ist nur leicht aufgehellt.
+  Widget _buildSidebar(BuildContext context) {
+    final children = <Widget>[];
+    String? group;
+    for (final page in _SettingsPage.values) {
+      if (page.group != group) {
+        group = page.group;
+        children.add(
+          Padding(
+            padding: EdgeInsets.fromLTRB(13, children.isEmpty ? 4 : 16, 10, 6),
+            child: Text(
+              group.toUpperCase(),
+              style: TextStyle(
+                color: Colors.white.withAlpha(110),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+        );
+      }
+      children.add(
+        _SettingsNavItem(
+          page: page,
+          active: page == _page,
+          onTap: () => _openPage(page),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B1B1B),
+        border: Border(
+          right: BorderSide(color: Colors.white.withAlpha(28), width: 1),
+        ),
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 20),
+        children: children,
+      ),
+    );
+  }
+
+  /// Kategorie-Übersicht für schmale Bildschirme: schlichte, eckige
+  /// Flächen. Erst ein Antippen öffnet die jeweilige Seite.
+  Widget _buildCompactOverview(BuildContext context) {
+    final children = <Widget>[];
+    String? group;
+    for (final page in _SettingsPage.values) {
+      if (page.group != group) {
+        group = page.group;
+        children.add(
+          Padding(
+            padding: EdgeInsets.fromLTRB(4, children.isEmpty ? 4 : 18, 4, 8),
+            child: Text(
+              group.toUpperCase(),
+              style: TextStyle(
+                color: Colors.white.withAlpha(110),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.1,
+              ),
+            ),
+          ),
+        );
+      }
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SettingsMenuTile(page: page, onTap: () => _openPage(page)),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      children: children,
+    );
+  }
+
   Widget _buildCurrentPage(
     BuildContext context,
     AmbientProvider ambient,
@@ -218,195 +312,21 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     CustomStationsService customStations,
     FavoritesService favorites,
   ) {
-    switch (_page) {
-      case _SettingsPage.root:
-        return _buildRootPage(
-          context,
-          ambient,
-          settings,
-          customStations,
-          favorites,
-        );
-      case _SettingsPage.colors:
-        return _buildColorsPage(context, ambient);
-      case _SettingsPage.display:
-        return _buildDisplayPage(context, ambient, settings);
-      case _SettingsPage.customStations:
-        return _buildCustomStationsPage(context, ambient, customStations);
-      case _SettingsPage.favorites:
-        return _buildFavoritesPage(context, ambient, favorites);
-      case _SettingsPage.backup:
-        return _buildBackupPage(context, ambient);
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Übersicht (zweispaltig)
-  // ---------------------------------------------------------------------------
-
-  Widget _buildRootPage(
-    BuildContext context,
-    AmbientProvider ambient,
-    SettingsService settings,
-    CustomStationsService customStations,
-    FavoritesService favorites,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bool compact = constraints.maxWidth < 640;
-        final double gap = compact ? 8 : 10;
-        final double tileHeight = compact ? 52 : 64;
-        final double horizontal = constraints.maxWidth < 600 ? 12 : 16;
-        final Color primary = ambient.colors.primary;
-        final int customCount =
-            customStations.stations.length + customStations.overrides.length;
-
-        Widget menuTile({
-          required String label,
-          String? subtitle,
-          Widget? trailing,
-          required VoidCallback onTap,
-        }) {
-          return _PressableSurface(
-            onTap: onTap,
-            accentColor: primary,
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 12 : 16,
-              vertical: compact ? 6 : 8,
-            ),
-            borderRadius: _tileRadius,
-            child: SizedBox(
-              height: tileHeight,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _tileInk,
-                            fontSize: compact ? 14 : 19,
-                            fontWeight: FontWeight.w600,
-                            height: 1.15,
-                          ),
-                        ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.black.withAlpha(120),
-                              fontSize: compact ? 10 : 12,
-                              height: 1.2,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (!compact && trailing != null) ...[
-                    const SizedBox(width: 8),
-                    trailing,
-                  ],
-                  if (!compact) ...[
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: Colors.black38,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }
-
-        TextStyle valueStyle() => TextStyle(
-          color: Colors.black.withAlpha(110),
-          fontSize: compact ? 11 : 13,
-          fontWeight: FontWeight.w500,
-        );
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            horizontal,
-            compact ? 12 : 16,
-            horizontal,
-            24,
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: menuTile(
-                      label: 'Farben',
-                      trailing: _ColorDots(
-                        primary: ambient.colors.primary,
-                        accent: ambient.colors.accent,
-                      ),
-                      onTap: () => _openPage(_SettingsPage.colors),
-                    ),
-                  ),
-                  SizedBox(width: gap),
-                  Expanded(
-                    child: menuTile(
-                      label: 'Anzeigereihenfolge',
-                      subtitle:
-                          '${settings.displayConfig.mainLine.label} · '
-                          '${settings.displayConfig.subLine1.label} · '
-                          '${settings.displayConfig.subLine2.label}',
-                      onTap: () => _openPage(_SettingsPage.display),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: gap),
-              Row(
-                children: [
-                  Expanded(
-                    child: menuTile(
-                      label: 'Eigene Sender',
-                      trailing: Text(
-                        customCount == 0 ? 'Keine' : '$customCount Sender',
-                        style: valueStyle(),
-                      ),
-                      onTap: () => _openPage(_SettingsPage.customStations),
-                    ),
-                  ),
-                  SizedBox(width: gap),
-                  Expanded(
-                    child: menuTile(
-                      label: 'Favoriten-Seiten',
-                      trailing: Text(
-                        '${favorites.pageCount} Seiten',
-                        style: valueStyle(),
-                      ),
-                      onTap: () => _openPage(_SettingsPage.favorites),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: gap),
-              menuTile(
-                label: 'Backup',
-                trailing: Text('Import / Export', style: valueStyle()),
-                onTap: () => _openPage(_SettingsPage.backup),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+    return switch (_page) {
+      _SettingsPage.colors => _buildColorsPage(context, ambient),
+      _SettingsPage.display => _buildDisplayPage(context, ambient, settings),
+      _SettingsPage.customStations => _buildCustomStationsPage(
+        context,
+        ambient,
+        customStations,
+      ),
+      _SettingsPage.favorites => _buildFavoritesPage(
+        context,
+        ambient,
+        favorites,
+      ),
+      _SettingsPage.backup => _buildBackupPage(context, ambient),
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -427,7 +347,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
         _ColorSettingTile(
           label: 'Farbe 1 (Hauptfarbe)',
           color: colors.primary,
-          accentColor: colors.primary,
           onTap: () => _pickColor(
             context,
             label: 'Farbe 1',
@@ -440,7 +359,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
         _ColorSettingTile(
           label: 'Farbe 2 (Akzentfarbe)',
           color: colors.accent,
-          accentColor: colors.primary,
           onTap: () => _pickColor(
             context,
             label: 'Farbe 2',
@@ -455,7 +373,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
         _ActionTile(
           label: 'Aktuelle Farben als Preset speichern',
           icon: Icons.add_rounded,
-          accentColor: colors.primary,
           onTap: () => _showSavePresetDialog(context, ambient),
         ),
         const SizedBox(height: 12),
@@ -469,7 +386,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                 isActive:
                     colors.primary.toARGB32() == preset.primary.toARGB32() &&
                     colors.accent.toARGB32() == preset.accent.toARGB32(),
-                accentColor: colors.primary,
                 onTap: () => ambient.applyPreset(preset),
               ),
           ],
@@ -490,7 +406,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                           ambient.customPresets[index].primary.toARGB32() &&
                       colors.accent.toARGB32() ==
                           ambient.customPresets[index].accent.toARGB32(),
-                  accentColor: colors.primary,
                   onTap: () =>
                       ambient.applyPreset(ambient.customPresets[index]),
                   onDelete: () => ambient.removeCustomPreset(index),
@@ -525,21 +440,18 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
           label: 'Hauptzeile (groß)',
           value: cfg.mainLine,
           onChanged: settings.setMainLine,
-          accentColor: ambient.colors.primary,
         ),
         const SizedBox(height: 8),
         _DisplaySettingTile(
           label: 'Unterzeile 1 (fett)',
           value: cfg.subLine1,
           onChanged: settings.setSubLine1,
-          accentColor: ambient.colors.primary,
         ),
         const SizedBox(height: 8),
         _DisplaySettingTile(
           label: 'Unterzeile 2 (dezent)',
           value: cfg.subLine2,
           onChanged: settings.setSubLine2,
-          accentColor: ambient.colors.primary,
         ),
       ],
     );
@@ -572,7 +484,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
         _ActionTile(
           label: 'Sender hinzufügen',
           icon: Icons.add_rounded,
-          accentColor: primary,
           onTap: () async {
             final created = await showCustomStationDialog(
               context,
@@ -592,7 +503,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
               station: entry.$1,
               isOverride: entry.$2,
               customService: customService,
-              primary: primary,
               accent: ambient.colors.accent,
               onEdit: () async {
                 final updated = await showCustomStationDialog(
@@ -653,7 +563,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                   child: _ActionTile(
                     label: 'Seite entfernen',
                     icon: Icons.remove_rounded,
-                    accentColor: primary,
                     stacked: narrow,
                     height: buttonHeight,
                     onTap: favorites.pageCount > 1
@@ -665,7 +574,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                 SizedBox(
                   width: narrow ? 68 : 96,
                   child: _StaticSurface(
-                    accentColor: primary,
                     padding: EdgeInsets.zero,
                     child: SizedBox(
                       height: controlHeight,
@@ -688,7 +596,7 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                             Text(
                               'Seiten',
                               style: TextStyle(
-                                color: Colors.black.withAlpha(110),
+                                color: _tileInkSoft,
                                 fontSize: narrow ? 9 : 10,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -704,7 +612,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                   child: _ActionTile(
                     label: 'Seite hinzufügen',
                     icon: Icons.add_rounded,
-                    accentColor: primary,
                     stacked: narrow,
                     height: buttonHeight,
                     onTap: favorites.pageCount < FavoritesService.maxPages
@@ -720,9 +627,8 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
         _ActionTile(
           label: 'Alle Favoriten löschen',
           icon: Icons.delete_forever_rounded,
-          iconColor: Colors.red.shade700,
-          labelColor: Colors.red.shade700,
-          accentColor: primary,
+          iconColor: Colors.redAccent,
+          labelColor: Colors.redAccent,
           onTap: hasFavorites
               ? () => _showClearFavoritesDialog(context, favorites)
               : null,
@@ -753,7 +659,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
               child: _ActionTile(
                 label: 'Exportieren',
                 icon: Icons.upload_file_rounded,
-                accentColor: primary,
                 height: 46,
                 onTap: () => _export(context),
               ),
@@ -763,7 +668,6 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
               child: _ActionTile(
                 label: 'Importieren',
                 icon: Icons.download_rounded,
-                accentColor: primary,
                 height: 46,
                 onTap: () => _import(context),
               ),
@@ -1148,23 +1052,182 @@ class _ClearFavoritesConfirmDialogState
 // Wiederverwendbare Bausteine
 // -----------------------------------------------------------------------------
 
-/// Helle Bedienfläche mit Hover-, Druck- und Klick-Animation
-/// (kurzes Einsinken, Farb-Flash und Akzentlinie am unteren Rand).
+/// Einzelner Reiter in der linken Kategorie-Leiste.
+class _SettingsNavItem extends StatefulWidget {
+  final _SettingsPage page;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _SettingsNavItem({
+    required this.page,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  State<_SettingsNavItem> createState() => _SettingsNavItemState();
+}
+
+class _SettingsNavItemState extends State<_SettingsNavItem> {
+  bool _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool active = widget.active;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          margin: const EdgeInsets.only(bottom: 2),
+          decoration: BoxDecoration(
+            color: active
+                ? const Color(0xFF2E2E2E)
+                : _hovering
+                ? const Color(0xFF242424)
+                : Colors.transparent,
+            borderRadius: _tileRadius,
+          ),
+          child: SizedBox(
+            height: 42,
+            child: Row(
+              children: [
+                const SizedBox(width: 12),
+                Icon(
+                  widget.page.icon,
+                  size: 18,
+                  color: active ? Colors.white : Colors.white.withAlpha(140),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.page.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active
+                          ? Colors.white
+                          : Colors.white.withAlpha(190),
+                      fontSize: 13.5,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kategorie-Kachel in der Übersicht auf schmalen Bildschirmen:
+/// schlichte, eckige Fläche in leichtem Grau mit Icon, Titel und Pfeil.
+class _SettingsMenuTile extends StatefulWidget {
+  final _SettingsPage page;
+  final VoidCallback onTap;
+
+  const _SettingsMenuTile({required this.page, required this.onTap});
+
+  @override
+  State<_SettingsMenuTile> createState() => _SettingsMenuTileState();
+}
+
+class _SettingsMenuTileState extends State<_SettingsMenuTile> {
+  bool _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: _hovering ? const Color(0xFF2E2E2E) : _tileBase,
+            borderRadius: _tileRadius,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(18),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  widget.page.icon,
+                  size: 20,
+                  color: Colors.white.withAlpha(210),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.page.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      widget.page.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withAlpha(140),
+                        fontSize: 11.5,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: Colors.white.withAlpha(110),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Schlichte, flache Bedienfläche: leicht helleres Grau als der Hintergrund,
+/// eckig, ohne Farbstich und ohne Leuchteffekte.
 class _PressableSurface extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
-  final Color accentColor;
-  final Color? borderColor;
-  final double borderWidth;
   final EdgeInsetsGeometry padding;
   final BorderRadius borderRadius;
 
   const _PressableSurface({
     required this.child,
     required this.onTap,
-    required this.accentColor,
-    this.borderColor,
-    this.borderWidth = 1,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     this.borderRadius = _tileRadius,
   });
@@ -1173,76 +1236,36 @@ class _PressableSurface extends StatefulWidget {
   State<_PressableSurface> createState() => _PressableSurfaceState();
 }
 
-class _PressableSurfaceState extends State<_PressableSurface>
-    with SingleTickerProviderStateMixin {
+class _PressableSurfaceState extends State<_PressableSurface> {
   bool _hovering = false;
   bool _pressed = false;
   bool _tapPending = false;
-  late final AnimationController _sweep;
-
-  @override
-  void initState() {
-    super.initState();
-    _sweep = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 240),
-    );
-  }
-
-  @override
-  void dispose() {
-    _sweep.dispose();
-    super.dispose();
-  }
 
   Future<void> _handleTap() async {
     if (widget.onTap == null || _tapPending) return;
     _tapPending = true;
-    _sweep.forward(from: 0);
     final callback = widget.onTap!;
-    await Future<void>.delayed(const Duration(milliseconds: 110));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
     if (!mounted) return;
     callback();
     _tapPending = false;
-    if (mounted) {
-      _sweep.reverse();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final bool enabled = widget.onTap != null;
-    final int tint = !enabled
-        ? 0
-        : _pressed
-        ? 52
-        : _hovering
-        ? 32
-        : 18;
     final Color surface = Color.alphaBlend(
-      widget.accentColor.withAlpha(tint),
-      _tileBase,
-    );
-    final Color surfaceTop = Color.alphaBlend(
       Colors.white.withAlpha(
         !enabled
-            ? 24
+            ? 0
             : _pressed
-            ? 30
-            : 110,
+            ? 24
+            : _hovering
+            ? 12
+            : 0,
       ),
-      surface,
+      _tileBase,
     );
-    final Color border = !enabled
-        ? Colors.transparent
-        : widget.borderColor ??
-              widget.accentColor.withAlpha(
-                _pressed
-                    ? 120
-                    : _hovering
-                    ? 70
-                    : 34,
-              );
 
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -1259,64 +1282,18 @@ class _PressableSurfaceState extends State<_PressableSurface>
         onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
         onTap: enabled ? _handleTap : null,
         child: AnimatedScale(
-          scale: _pressed ? 0.972 : 1,
+          scale: _pressed ? 0.985 : 1,
           duration: const Duration(milliseconds: 90),
           curve: Curves.easeOut,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 130),
+            duration: const Duration(milliseconds: 140),
             curve: Curves.easeOut,
+            padding: widget.padding,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [surfaceTop, surface],
-              ),
+              color: surface,
               borderRadius: widget.borderRadius,
-              border: Border.all(color: border, width: widget.borderWidth),
-              boxShadow: _hovering && enabled
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(55),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                      ),
-                      BoxShadow(
-                        color: widget.accentColor.withAlpha(34),
-                        blurRadius: 18,
-                      ),
-                    ]
-                  : const [],
             ),
-            child: ClipRRect(
-              borderRadius: widget.borderRadius,
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: widget.padding,
-                    child: Opacity(
-                      opacity: enabled ? 1 : 0.45,
-                      child: widget.child,
-                    ),
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 3,
-                    child: AnimatedBuilder(
-                      animation: _sweep,
-                      builder: (context, _) => Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: _sweep.value,
-                          child: Container(color: widget.accentColor),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            child: Opacity(opacity: enabled ? 1 : 0.45, child: widget.child),
           ),
         ),
       ),
@@ -1324,132 +1301,23 @@ class _PressableSurfaceState extends State<_PressableSurface>
   }
 }
 
-class _BreadcrumbLink extends StatefulWidget {
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _BreadcrumbLink({
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  State<_BreadcrumbLink> createState() => _BreadcrumbLinkState();
-}
-
-class _BreadcrumbLinkState extends State<_BreadcrumbLink>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _underline;
-
-  @override
-  void initState() {
-    super.initState();
-    _underline = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 180),
-    );
-  }
-
-  @override
-  void dispose() {
-    _underline.dispose();
-    super.dispose();
-  }
-
-  void _setHovering(bool hovering) {
-    if (hovering) {
-      _underline.forward();
-    } else {
-      _underline.reverse();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => _setHovering(true),
-      onExit: (_) => _setHovering(false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: IntrinsicWidth(
-            child: Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(
-                    widget.label,
-                    style: TextStyle(
-                      color: widget.color,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 1,
-                  child: AnimatedBuilder(
-                    animation: _underline,
-                    builder: (context, _) {
-                      final value = Curves.easeOutCubic.transform(
-                        _underline.value,
-                      );
-                      return Opacity(
-                        opacity: value * 0.55,
-                        child: Transform.scale(
-                          scaleX: value,
-                          alignment: Alignment.centerLeft,
-                          child: ColoredBox(color: widget.color),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Ruhige, leicht eingefärbte Fläche ohne Interaktion (z. B. Werte-Zeilen).
+/// Ruhige, flache Fläche ohne Interaktion (z. B. Werte-Zeilen).
 class _StaticSurface extends StatelessWidget {
   final Widget child;
-  final Color accentColor;
   final EdgeInsetsGeometry padding;
 
   const _StaticSurface({
     required this.child,
-    required this.accentColor,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
   });
 
   @override
   Widget build(BuildContext context) {
-    final Color surface = _setupSurface(accentColor, tint: 16);
     return Container(
       padding: padding,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.alphaBlend(Colors.white.withAlpha(110), surface),
-            surface,
-          ],
-        ),
+      decoration: const BoxDecoration(
+        color: _tileBase,
         borderRadius: _tileRadius,
-        border: Border.all(color: accentColor.withAlpha(34)),
       ),
       child: child,
     );
@@ -1475,13 +1343,17 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.2,
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.2,
+            ),
           ),
         ),
       ],
@@ -1534,27 +1406,8 @@ class _ColorDot extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.black.withAlpha(40)),
+        border: Border.all(color: Colors.white.withAlpha(40)),
       ),
-    );
-  }
-}
-
-class _ColorDots extends StatelessWidget {
-  final Color primary;
-  final Color accent;
-
-  const _ColorDots({required this.primary, required this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _ColorDot(color: primary, size: 16),
-        const SizedBox(width: 4),
-        _ColorDot(color: accent, size: 12),
-      ],
     );
   }
 }
@@ -1562,13 +1415,11 @@ class _ColorDots extends StatelessWidget {
 class _ColorSettingTile extends StatelessWidget {
   final String label;
   final Color color;
-  final Color accentColor;
   final VoidCallback onTap;
 
   const _ColorSettingTile({
     required this.label,
     required this.color,
-    required this.accentColor,
     required this.onTap,
   });
 
@@ -1579,7 +1430,6 @@ class _ColorSettingTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PressableSurface(
       onTap: onTap,
-      accentColor: accentColor,
       child: Row(
         children: [
           Container(
@@ -1588,7 +1438,7 @@ class _ColorSettingTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: Colors.black.withAlpha(46)),
+              border: Border.all(color: Colors.white.withAlpha(46)),
             ),
           ),
           const SizedBox(width: 12),
@@ -1607,13 +1457,13 @@ class _ColorSettingTile extends StatelessWidget {
           Text(
             _hex,
             style: TextStyle(
-              color: Colors.black.withAlpha(120),
+              color: _tileInkSoft,
               fontSize: 12,
               fontFamily: 'monospace',
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(Icons.colorize_rounded, size: 18, color: Colors.black45),
+          const Icon(Icons.colorize_rounded, size: 18, color: Colors.white54),
         ],
       ),
     );
@@ -1623,14 +1473,12 @@ class _ColorSettingTile extends StatelessWidget {
 class _PresetTile extends StatelessWidget {
   final AmbientPreset preset;
   final bool isActive;
-  final Color accentColor;
   final VoidCallback onTap;
   final VoidCallback? onDelete;
 
   const _PresetTile({
     required this.preset,
     required this.isActive,
-    required this.accentColor,
     required this.onTap,
     this.onDelete,
   });
@@ -1639,9 +1487,6 @@ class _PresetTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PressableSurface(
       onTap: onTap,
-      accentColor: accentColor,
-      borderColor: isActive ? accentColor : accentColor.withAlpha(40),
-      borderWidth: 2,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1669,7 +1514,7 @@ class _PresetTile extends StatelessWidget {
               child: const Icon(
                 Icons.close_rounded,
                 size: 14,
-                color: Colors.black45,
+                color: Colors.white54,
               ),
             ),
           ],
@@ -1683,82 +1528,82 @@ class _DisplaySettingTile extends StatelessWidget {
   final String label;
   final PlayerDisplayField value;
   final ValueChanged<PlayerDisplayField> onChanged;
-  final Color accentColor;
 
   const _DisplaySettingTile({
     required this.label,
     required this.value,
     required this.onChanged,
-    required this.accentColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return _StaticSurface(
-      accentColor: accentColor,
-      padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 5,
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _tileInk,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          Flexible(
-            flex: 4,
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<PlayerDisplayField>(
-                value: value,
-                isDense: true,
-                isExpanded: true,
-                dropdownColor: _setupSurface(accentColor, tint: 10),
-                borderRadius: BorderRadius.circular(6),
-                icon: const Icon(
-                  Icons.arrow_drop_down_rounded,
-                  color: Colors.black54,
-                ),
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      child: SizedBox(
+        height: 40,
+        child: Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: _tileInk,
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                 ),
-                selectedItemBuilder: (context) => [
-                  for (final field in PlayerDisplayField.values)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        field.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                items: [
-                  for (final field in PlayerDisplayField.values)
-                    DropdownMenuItem(
-                      value: field,
-                      child: Text(
-                        field.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: (selected) {
-                  if (selected != null) onChanged(selected);
-                },
               ),
             ),
-          ),
-        ],
+            Flexible(
+              flex: 4,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<PlayerDisplayField>(
+                  value: value,
+                  isDense: true,
+                  isExpanded: true,
+                  dropdownColor: const Color(0xFF303030),
+                  borderRadius: _tileRadius,
+                  icon: const Icon(
+                    Icons.arrow_drop_down_rounded,
+                    color: Colors.white54,
+                  ),
+                  style: const TextStyle(
+                    color: _tileInk,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  selectedItemBuilder: (context) => [
+                    for (final field in PlayerDisplayField.values)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          field.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  items: [
+                    for (final field in PlayerDisplayField.values)
+                      DropdownMenuItem(
+                        value: field,
+                        child: Text(
+                          field.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (selected) {
+                    if (selected != null) onChanged(selected);
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1770,13 +1615,11 @@ class _ActionTile extends StatelessWidget {
   final Color? iconColor;
   final Color? labelColor;
   final VoidCallback? onTap;
-  final Color accentColor;
   final double height;
   final bool stacked;
 
   const _ActionTile({
     required this.label,
-    required this.accentColor,
     this.icon,
     this.iconColor,
     this.labelColor,
@@ -1789,7 +1632,6 @@ class _ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PressableSurface(
       onTap: onTap,
-      accentColor: accentColor,
       child: SizedBox(
         height: height,
         child: stacked
@@ -1845,7 +1687,6 @@ class _StationTile extends StatelessWidget {
   final RadioStation station;
   final bool isOverride;
   final CustomStationsService customService;
-  final Color primary;
   final Color accent;
   final Future<void> Function() onEdit;
   final VoidCallback onDelete;
@@ -1854,7 +1695,6 @@ class _StationTile extends StatelessWidget {
     required this.station,
     required this.isOverride,
     required this.customService,
-    required this.primary,
     required this.accent,
     required this.onEdit,
     required this.onDelete,
@@ -1864,7 +1704,6 @@ class _StationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return _PressableSurface(
       onTap: () => onEdit(),
-      accentColor: primary,
       padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
       child: Row(
         children: [
@@ -1916,10 +1755,7 @@ class _StationTile extends StatelessWidget {
                         station.urlResolved,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.black.withAlpha(120),
-                          fontSize: 11,
-                        ),
+                        style: TextStyle(color: _tileInkSoft, fontSize: 11),
                       ),
                     ),
                   ],
@@ -1932,7 +1768,7 @@ class _StationTile extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             icon: const Icon(
               Icons.edit_outlined,
-              color: Colors.black54,
+              color: Colors.white54,
               size: 18,
             ),
             onPressed: () => onEdit(),
