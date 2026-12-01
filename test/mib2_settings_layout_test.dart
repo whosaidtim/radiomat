@@ -213,7 +213,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final images = find.byType(Image);
-    expect(images, findsNWidgets(2));
+    expect(images, findsAtLeastNWidgets(2));
     final first = tester.getTopLeft(images.at(0));
     final second = tester.getTopLeft(images.at(1));
     expect(first.dx, closeTo(second.dx, 1));
@@ -229,7 +229,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final images = find.byType(Image);
-    expect(images, findsNWidgets(2));
+    expect(images, findsAtLeastNWidgets(2));
     final first = tester.getTopLeft(images.at(0));
     final second = tester.getTopLeft(images.at(1));
     expect(second.dx, greaterThan(first.dx + 100));
@@ -244,7 +244,7 @@ void main() {
     await openCategory(tester, 'Theme');
 
     final images = find.byType(Image);
-    expect(images, findsNWidgets(2));
+    expect(images, findsAtLeastNWidgets(2));
     final first = tester.getTopLeft(images.at(0));
     final second = tester.getTopLeft(images.at(1));
     expect(first.dx, closeTo(second.dx, 1));
@@ -266,9 +266,8 @@ void main() {
     expect(find.text('Discover Media / MIB 2'), findsOneWidget);
     expect(find.text('RNS 315 / RCD 315'), findsOneWidget);
 
-    // Beide Theme-Kacheln zeigen ihren Screenshot.
+    // Die oberen Theme-Kacheln zeigen ihren Screenshot.
     final images = tester.widgetList<Image>(find.byType(Image)).toList();
-    expect(images, hasLength(2));
     expect(
       images.map((image) => (image.image as AssetImage).assetName).toList(),
       containsAll(<String>['assets/theme-mib2.png', 'assets/theme-rns315.png']),
@@ -281,6 +280,20 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('radiomat_active_theme_id'), 'rns315');
+
+    // Die dritte Kachel liegt weiter unten und zeigt ebenfalls einen
+    // Screenshot.
+    await tester.scrollUntilVisible(
+      find.text('RCD 510 / RNS 510'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final lowerImages = tester
+        .widgetList<Image>(find.byType(Image))
+        .map((image) => (image.image as AssetImage).assetName)
+        .toList();
+    expect(lowerImages, contains('assets/theme-rcd510.png'));
 
     settings.dispose();
   });

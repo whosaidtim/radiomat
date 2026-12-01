@@ -108,7 +108,7 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 
 ### 🎨 Cockpit-Themes
 
-Radiomat bringt zwei umschaltbare Oberflächen mit, die dieselben Favoriten, Sender und
+Radiomat bringt drei umschaltbare Oberflächen mit, die dieselben Favoriten, Sender und
 Einstellungen nutzen:
 
 - **Discover Media / MIB 2** – sechs große Favoriten-Kacheln pro Seite, frei
@@ -120,12 +120,26 @@ Einstellungen nutzen:
   Unten liegen zwei gleich gestaltete, 9 px abgerundete Knöpfe **Senderliste** und
   **Setup** ohne Icons, dazwischen die Beschriftung **Webradio**. Die Seiten wechseln
   per Wischen oder über die Pagination-Punkte am unteren Rand.
+- **RCD 510 / RNS 510** – klassisches VW-Radio mit breiten Senderkacheln im
+  Querformat: auf großen Fenstern zwei Reihen zu je drei, auf Smartphones drei
+  Reihen zu je zwei, damit die Sendernamen lesbar bleiben. Die Kacheln sind höchstens ein Fünftel so hoch wie breit
+  (5:1) und zeigen nur Text: links die Platznummer, daneben den ausgeschriebenen
+  Sendernamen – keine Logos. Darüber steht die rahmenlose zentrale Anzeige mit
+  Sendername, Interpret und Titel zwischen zwei quadratischen Pfeiltasten in Höhe der Favoriten-Kacheln;
+  dünne, hellgraue Linien an festen Positionen über und unter den Senderinfos enden
+  10 px vor den Pfeilen. Der aktive Sender ist weiß umrandet, alle anderen Kacheln und
+  die Pfeiltasten in `#563B34`. Zwischen Senderinfos und Favoriten sowie zwischen
+  Favoriten und Pagination-Punkten bleibt immer eine Safe Zone von mindestens 10 % der
+  Höhe frei. Unten die Funktionstastenleiste **Webradio**, **Senderliste**, **Speicher**,
+  **Extras** und **Setup**; „Senderliste“ öffnet die Senderauswahl, „Setup“ die
+  Einstellungen, die übrigen Tasten sind Dummies.
 - **Umschalten** im Setup unter **Darstellung › Theme**: Jedes Theme erscheint als große,
   abgerundete Kachel mit zentriertem Namen, Beschreibung und einem Screenshot der
   Player-Ansicht. Erst bei voller Einstellungsbreite stehen die Themes nebeneinander,
   davor in voller Breite untereinander. Die Auswahl wird gespeichert und wandert ins `.radiomat`-Backup.
-- Die drei Anzeigezeilen (Hauptzeile, Unterzeile 1, Unterzeile 2) gelten in beiden Themes
-  und werden weiterhin unter **Anzeigereihenfolge** belegt.
+- Die drei Anzeigezeilen (Hauptzeile, Unterzeile 1, Unterzeile 2) gelten in MIB 2 und
+  RNS 315 und werden weiterhin unter **Anzeigereihenfolge** belegt. Das RCD-510-Theme
+  zeigt fest Sendername, Interpret und Titel untereinander.
 
 ### 📻 Senderliste & Suche
 

@@ -10,6 +10,7 @@ import '../themes/mib2/mib2_notification.dart';
 import '../themes/mib2/mib2_radio_player_view.dart';
 import '../themes/mib2/mib2_station_list_view.dart';
 import '../themes/mib2/mib2_settings_view.dart';
+import '../themes/rcd510/rcd510_radio_player_view.dart';
 import '../themes/rns315/rns315_radio_player_view.dart';
 
 /// Hauptscreen mit Navigation zwischen Player, Senderliste und Einstellungen.
@@ -112,6 +113,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       key: ValueKey('player-$activeThemeId'),
                       child: activeThemeId == 'rns315'
                           ? Rns315RadioPlayerView(
+                              onOpenStationList: () =>
+                                  setState(() => _currentView = 1),
+                              onOpenSettings: () =>
+                                  setState(() => _currentView = 2),
+                            )
+                          : activeThemeId == 'rcd510'
+                          ? Rcd510RadioPlayerView(
                               onOpenStationList: () =>
                                   setState(() => _currentView = 1),
                               onOpenSettings: () =>

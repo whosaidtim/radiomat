@@ -1,5 +1,6 @@
 import 'radiomat_theme.dart';
 import 'mib2/mib2_theme.dart';
+import 'rcd510/rcd510_theme.dart';
 import 'rns315/rns315_theme.dart';
 
 /// Registry für alle verfügbaren Themes.
@@ -11,6 +12,7 @@ class ThemeRegistry {
     if (_themes.isEmpty) {
       register(Mib2Theme());
       register(Rns315Theme());
+      register(Rcd510Theme());
     }
   }
 
