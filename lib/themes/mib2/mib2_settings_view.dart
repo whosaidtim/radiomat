@@ -9,6 +9,7 @@ import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/export_import_service.dart';
 import '../../services/logo_cache_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/settings_service.dart';
 import 'mib2_custom_station_dialog.dart';
 import 'mib2_station_logo.dart';
@@ -491,6 +492,13 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
             );
             if (created != null) {
               await customService.addStation(created);
+              if (context.mounted) {
+                context.read<NotificationService>().show(
+                  'Eigener Sender hinzugefügt',
+                  detail: '„${created.name}“',
+                  type: RadiomatNotificationType.success,
+                );
+              }
             }
           },
         ),
@@ -516,11 +524,32 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
                   } else {
                     await customService.updateStation(updated);
                   }
+                  if (context.mounted) {
+                    context.read<NotificationService>().show(
+                      entry.$2
+                          ? 'Überschreibung gespeichert'
+                          : 'Sender aktualisiert',
+                      detail: '„${updated.name}“',
+                      type: RadiomatNotificationType.success,
+                    );
+                  }
                 }
               },
-              onDelete: () => entry.$2
-                  ? customService.removeOverride(entry.$1.stationUuid)
-                  : customService.removeStation(entry.$1.stationUuid),
+              onDelete: () async {
+                final name = entry.$1.name;
+                if (entry.$2) {
+                  await customService.removeOverride(entry.$1.stationUuid);
+                } else {
+                  await customService.removeStation(entry.$1.stationUuid);
+                }
+                if (context.mounted) {
+                  context.read<NotificationService>().show(
+                    entry.$2 ? 'Überschreibung entfernt' : 'Sender gelöscht',
+                    detail: '„$name“',
+                    type: RadiomatNotificationType.success,
+                  );
+                }
+              },
             ),
             const SizedBox(height: 8),
           ],
@@ -798,15 +827,19 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
       settings: {'displayConfig': settings.displayConfig.toJson()},
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            success
-                ? 'Konfiguration erfolgreich exportiert'
-                : 'Export abgebrochen',
-          ),
-        ),
-      );
+      final notifications = context.read<NotificationService>();
+      if (success) {
+        notifications.show(
+          'Konfiguration exportiert',
+          detail: 'Alle Einstellungen wurden gesichert.',
+          type: RadiomatNotificationType.success,
+        );
+      } else {
+        notifications.show(
+          'Export abgebrochen',
+          type: RadiomatNotificationType.info,
+        );
+      }
     }
   }
 
@@ -828,21 +861,19 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
           settingsService: settings,
         );
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Konfiguration erfolgreich importiert'),
-            ),
+          context.read<NotificationService>().show(
+            'Konfiguration importiert',
+            detail: 'Die Einstellungen wurden übernommen.',
+            type: RadiomatNotificationType.success,
           );
         }
       } catch (e) {
         debugPrint('Import-Anwendungsfehler: $e');
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Import fehlgeschlagen: $e'),
-              backgroundColor: Colors.redAccent,
-              duration: const Duration(seconds: 4),
-            ),
+          context.read<NotificationService>().show(
+            'Import fehlgeschlagen',
+            detail: '$e',
+            type: RadiomatNotificationType.error,
           );
         }
       }
@@ -880,11 +911,9 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
     if (confirm == true && context.mounted) {
       await fav.clearAllFavorites();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Alle Favoriten gelöscht'),
-            duration: Duration(seconds: 2),
-          ),
+        context.read<NotificationService>().show(
+          'Alle Favoriten gelöscht',
+          type: RadiomatNotificationType.success,
         );
       }
     }
@@ -1495,12 +1524,16 @@ class _PresetTile extends StatelessWidget {
           const SizedBox(width: 3),
           _ColorDot(color: preset.accent, size: 9),
           const SizedBox(width: 7),
-          Text(
-            preset.name,
-            style: TextStyle(
-              color: _tileInk,
-              fontSize: 12,
-              fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+          Flexible(
+            child: Text(
+              preset.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _tileInk,
+                fontSize: 12,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
           if (isActive) ...[

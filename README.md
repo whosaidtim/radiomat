@@ -94,6 +94,10 @@ gespeichert und lassen sich als `.radiomat`-Datei sichern und auf ein anderes Ge
 - **Animierte Navigationsleiste**: „Webradio“ mit „Band“-Eintrag, „Senderliste“ und „Setup“.
   Sie klappt bei Mausbewegung oder Touch auf und nach drei Sekunden Inaktivität wieder ein.
 - **Pagination-Punkte** zeigen die aktuelle Favoriten-Seite.
+- **VW-artige Benachrichtigungen**: schweben von oben herein und zeigen am unteren Rand
+  eine Linie, die mittig in beide Richtungen wächst. Der Typ bestimmt Icon und Farbe:
+  Haken in Hellgrün (Erfolg), Info in Weiß, Ausrufezeichen in Gelb (Warnung) oder Rot
+  (Fehler/Stream-Abbruch). Mehrere Meldungen werden nacheinander angezeigt.
 
 ### 📻 Senderliste & Suche
 
@@ -137,8 +141,10 @@ Radiomat sucht Logos aus mehreren kostenlosen Quellen und zeigt sie progressiv a
 
 - Zwei frei wählbare Farben: **Farbe 1** für Hauptelemente, Trennlinien und Fokusrahmen,
   **Farbe 2** für Akzente, Badges und Highlights.
-- Fertige Presets: **VW Blau**, **GTI Rot**, **R Cyan**, **Cupra Kupfer**, **Warmweiß**
-  und **Emerald-Grün**.
+- Fertige, alphabetisch sortierte Presets: **Audi Progressive Red**, **CUPRA Kupfer**,
+  **CUPRA Petrol**, **GTI Rot**, **R Cyan**, **SEAT Mint**, **SEAT Orange**,
+  **Skoda Electric**, **Skoda Emerald**, **Skoda Grün**, **VW Dark Blue** und
+  **VW Light Blue**.
 - **Eigene Presets** aus der aktuellen Farbkombination speichern, auswählen und löschen.
 - **Color-Picker mit Hex-Eingabe** – Änderungen wirken sofort in der gesamten Oberfläche.
 

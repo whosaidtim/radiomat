@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/favorites_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/radio_player_service.dart';
 import '../../services/settings_service.dart';
 import '../mib2/mib2_favorites_grid.dart';
@@ -124,19 +125,14 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
   Future<void> _saveCurrentToSlot(int pageIdx, int slotIndex) async {
     final player = context.read<RadioPlayerService>();
     final favorites = context.read<FavoritesService>();
-    final ambient = context.read<AmbientProvider>();
     final station = player.currentStation;
 
     if (station == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
-              'Starte zuerst einen Sender aus der Liste, um ihn per Long-Press zu speichern.',
-            ),
-            backgroundColor: Colors.grey.shade800,
-            duration: const Duration(seconds: 2),
-          ),
+        context.read<NotificationService>().show(
+          'Kein Sender aktiv',
+          detail: 'Starte zuerst einen Sender aus der Liste, um ihn per Long-Press zu speichern.',
+          type: RadiomatNotificationType.warning,
         );
       }
       return;
@@ -159,14 +155,10 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
     });
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '„${station.name}“ auf Seite ${pageIdx + 1}, Platz ${slotIndex + 1} gespeichert',
-          ),
-          backgroundColor: ambient.colors.primary,
-          duration: const Duration(seconds: 2),
-        ),
+      context.read<NotificationService>().show(
+        '„${station.name}“ gespeichert',
+        detail: 'Seite ${pageIdx + 1} · Platz ${slotIndex + 1}',
+        type: RadiomatNotificationType.success,
       );
     }
   }
@@ -235,6 +227,8 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
       ),
     );
 
+    if (!mounted) return;
+
     if (action == 'edit') {
       // Beim erneuten Bearbeiten immer den aktuellen Stand verwenden:
       // Eigene Sender werden direkt aktualisiert, API-Sender als Override
@@ -252,15 +246,24 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
         } else {
           await customStations.setOverride(result);
         }
+        if (mounted) {
+          context.read<NotificationService>().show(
+            ownStation != null
+                ? 'Sender aktualisiert'
+                : 'Überschreibung gespeichert',
+            detail: '„${result.name}“',
+            type: RadiomatNotificationType.success,
+          );
+        }
       }
     } else if (action == 'delete') {
+      final stationName = customStations.effectiveName(station);
       await favorites.removeFavorite(pageIdx, slotIndex);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Favorit gelöscht'),
-            duration: Duration(seconds: 2),
-          ),
+        context.read<NotificationService>().show(
+          'Favorit gelöscht',
+          detail: '„$stationName“',
+          type: RadiomatNotificationType.success,
         );
       }
     } else if (action == 'overwrite') {

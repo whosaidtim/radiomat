@@ -7,6 +7,7 @@ import 'package:country_flags/country_flags.dart';
 import '../../models/radio_station.dart';
 import '../../services/ambient_provider.dart';
 import '../../services/custom_stations_service.dart';
+import '../../services/notification_service.dart';
 import '../../services/radio_browser_api.dart';
 import '../../services/radio_player_service.dart';
 import '../mib2/mib2_custom_station_dialog.dart';
@@ -588,6 +589,13 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     );
     if (created != null) {
       await customService.addStation(created);
+      if (mounted) {
+        context.read<NotificationService>().show(
+          'Eigener Sender hinzugefügt',
+          detail: '„${created.name}“',
+          type: RadiomatNotificationType.success,
+        );
+      }
     }
   }
 
@@ -601,6 +609,13 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     );
     if (updated != null) {
       await customService.updateStation(updated);
+      if (mounted) {
+        context.read<NotificationService>().show(
+          'Sender aktualisiert',
+          detail: '„${updated.name}“',
+          type: RadiomatNotificationType.success,
+        );
+      }
     }
   }
 
@@ -622,6 +637,13 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
     );
     if (updated != null) {
       await customService.setOverride(updated);
+      if (mounted) {
+        context.read<NotificationService>().show(
+          'Überschreibung gespeichert',
+          detail: '„${updated.name}“',
+          type: RadiomatNotificationType.success,
+        );
+      }
     }
   }
 
@@ -1293,15 +1315,33 @@ class _Mib2StationListViewState extends State<Mib2StationListView> {
                   size: 20,
                 ),
                 tooltip: isOverride ? 'Überschreibung entfernen' : 'Löschen',
-                onPressed: () => isOverride
-                    ? customStations.removeOverride(station.stationUuid)
-                    : customStations.removeStation(station.stationUuid),
+                onPressed: () =>
+                    _deleteCustomStation(station, isOverride: isOverride),
               ),
             ],
           ),
           onTap: () => _playAndReturn(station),
         );
       },
+    );
+  }
+
+  Future<void> _deleteCustomStation(
+    RadioStation station, {
+    required bool isOverride,
+  }) async {
+    final service = context.read<CustomStationsService>();
+    final name = station.name;
+    if (isOverride) {
+      await service.removeOverride(station.stationUuid);
+    } else {
+      await service.removeStation(station.stationUuid);
+    }
+    if (!mounted) return;
+    context.read<NotificationService>().show(
+      isOverride ? 'Überschreibung entfernt' : 'Sender gelöscht',
+      detail: '„$name“',
+      type: RadiomatNotificationType.success,
     );
   }
 

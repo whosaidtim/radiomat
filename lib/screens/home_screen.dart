@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../services/notification_service.dart';
+import '../services/radio_player_service.dart';
+import '../themes/mib2/mib2_notification.dart';
 import '../themes/mib2/mib2_radio_player_view.dart';
 import '../themes/mib2/mib2_station_list_view.dart';
 import '../themes/mib2/mib2_settings_view.dart';
@@ -22,6 +27,11 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _bottomBarExpanded = false;
   Timer? _bottomBarCollapseTimer;
 
+  /// Beobachtet den Player, um Stream-Abbrüche als rote Benachrichtigung
+  /// anzuzeigen.
+  RadioPlayerService? _player;
+  String? _lastStreamError;
+
   static const Duration _collapseDelay = Duration(seconds: 3);
 
   void _activateBottomBar() {
@@ -37,8 +47,40 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final player = context.read<RadioPlayerService>();
+    if (!identical(player, _player)) {
+      _player?.removeListener(_handlePlayerChanged);
+      _player = player;
+      _player!.addListener(_handlePlayerChanged);
+    }
+  }
+
+  void _handlePlayerChanged() {
+    final player = _player;
+    if (player == null || !mounted) return;
+    final error = player.errorMessage;
+    if (error == null) {
+      _lastStreamError = null;
+      return;
+    }
+    if (error == _lastStreamError) return;
+    _lastStreamError = error;
+    final station = player.currentStation;
+    context.read<NotificationService>().show(
+      'Stream nicht erreichbar',
+      detail: station != null
+          ? '„${station.name}“ kann gerade nicht abgespielt werden.'
+          : 'Die Wiedergabe wurde unterbrochen.',
+      type: RadiomatNotificationType.error,
+    );
+  }
+
+  @override
   void dispose() {
     _bottomBarCollapseTimer?.cancel();
+    _player?.removeListener(_handlePlayerChanged);
     super.dispose();
   }
 
@@ -55,23 +97,35 @@ class _HomeScreenState extends State<HomeScreen> {
         onHover: (_) => _activateBottomBar(),
         child: Scaffold(
           body: SafeArea(
-            child: IndexedStack(
-              index: _currentView,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                // 0: Radio Player
-                Mib2RadioPlayerView(
-                  bottomBarExpanded: _bottomBarExpanded,
-                  onOpenStationList: () => setState(() => _currentView = 1),
-                  onOpenSettings: () => setState(() => _currentView = 2),
+                IndexedStack(
+                  index: _currentView,
+                  children: [
+                    // 0: Radio Player
+                    Mib2RadioPlayerView(
+                      bottomBarExpanded: _bottomBarExpanded,
+                      onOpenStationList: () => setState(() => _currentView = 1),
+                      onOpenSettings: () => setState(() => _currentView = 2),
+                    ),
+                    // 1: Senderliste
+                    Mib2StationListView(
+                      onBack: () => setState(() => _currentView = 0),
+                      onOpenSettings: () => setState(() => _currentView = 2),
+                    ),
+                    // 2: Einstellungen
+                    Mib2SettingsView(
+                      onBack: () => setState(() => _currentView = 0),
+                    ),
+                  ],
                 ),
-                // 1: Senderliste
-                Mib2StationListView(
-                  onBack: () => setState(() => _currentView = 0),
-                  onOpenSettings: () => setState(() => _currentView = 2),
-                ),
-                // 2: Einstellungen
-                Mib2SettingsView(
-                  onBack: () => setState(() => _currentView = 0),
+                // Benachrichtigungen schweben über allen Ansichten.
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Mib2NotificationHost(),
                 ),
               ],
             ),

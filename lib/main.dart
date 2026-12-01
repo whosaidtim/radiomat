@@ -9,6 +9,7 @@ import 'services/ambient_provider.dart';
 import 'services/custom_stations_service.dart';
 import 'services/favorites_service.dart';
 import 'services/logo_cache_service.dart';
+import 'services/notification_service.dart';
 import 'services/radio_player_service.dart';
 import 'services/settings_service.dart';
 import 'themes/theme_registry.dart';
@@ -47,6 +48,10 @@ class RadiomatApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LogoCacheService()),
         ChangeNotifierProvider(create: (_) => SettingsService()),
         ChangeNotifierProvider(create: (_) => RadioPlayerService()),
+        Provider<NotificationService>(
+          create: (_) => NotificationService(),
+          dispose: (_, service) => service.dispose(),
+        ),
       ],
       child: Consumer<AmbientProvider>(
         builder: (context, ambient, _) {

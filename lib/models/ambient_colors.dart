@@ -64,12 +64,22 @@ class AmbientPreset {
   }
 }
 
-/// Liste der verfügbaren Presets.
+/// Liste der verfügbaren Presets, alphabetisch sortiert.
 const List<AmbientPreset> ambientPresets = [
   AmbientPreset(
-    name: 'VW Blau',
-    primary: Color(0xFF00B0F0),
-    accent: Color(0xFF0078D7),
+    name: 'Audi Progressive Red',
+    primary: Color(0xFFF50537),
+    accent: Color(0xFFFF5C7A),
+  ),
+  AmbientPreset(
+    name: 'CUPRA Kupfer',
+    primary: Color(0xFFD4860B),
+    accent: Color(0xFFF0A030),
+  ),
+  AmbientPreset(
+    name: 'CUPRA Petrol',
+    primary: Color(0xFF003B49),
+    accent: Color(0xFF00A3C4),
   ),
   AmbientPreset(
     name: 'GTI Rot',
@@ -82,18 +92,38 @@ const List<AmbientPreset> ambientPresets = [
     accent: Color(0xFF00B8D4),
   ),
   AmbientPreset(
-    name: 'CUPRA Kupfer',
-    primary: Color(0xFFD4860B),
-    accent: Color(0xFFF0A030),
+    name: 'SEAT Mint',
+    primary: Color(0xFFCCD3A9),
+    accent: Color(0xFFE95E1A),
   ),
   AmbientPreset(
-    name: 'Warmweiß',
-    primary: Color(0xFFFFF4E0),
-    accent: Color(0xFFFFD88A),
+    name: 'SEAT Orange',
+    primary: Color(0xFFE95E1A),
+    accent: Color(0xFFCCD3A9),
+  ),
+  AmbientPreset(
+    name: 'Skoda Electric',
+    primary: Color(0xFF78FAAE),
+    accent: Color(0xFF0E3A2F),
+  ),
+  AmbientPreset(
+    name: 'Skoda Emerald',
+    primary: Color(0xFF0E3A2F),
+    accent: Color(0xFF78FAAE),
   ),
   AmbientPreset(
     name: 'Skoda Grün',
     primary: Color(0xFF00C853),
     accent: Color(0xFF69F0AE),
+  ),
+  AmbientPreset(
+    name: 'VW Dark Blue',
+    primary: Color(0xFF001E50),
+    accent: Color(0xFF00B0F0),
+  ),
+  AmbientPreset(
+    name: 'VW Light Blue',
+    primary: Color(0xFF00B0F0),
+    accent: Color(0xFF001E50),
   ),
 ];
