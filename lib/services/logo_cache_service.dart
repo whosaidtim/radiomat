@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -40,11 +41,11 @@ class LogoCacheService extends ChangeNotifier {
         : logoFor(stationUuid);
     if (encoded == null || encoded.isEmpty) return null;
     try {
-      final file = await _artFile(stationUuid);
+      final file = await _squareArtFile(stationUuid);
       if (_written[stationUuid] == encoded && await file.exists()) {
         return _uriForFile(file);
       }
-      final bytes = base64Decode(encoded);
+      final bytes = await _squareLogoBytes(encoded);
       await file.writeAsBytes(bytes, flush: true);
       _written[stationUuid] = encoded;
       return _uriForFile(file);
@@ -65,6 +66,41 @@ class LogoCacheService extends ChangeNotifier {
       return Uri.parse('content://de.whosaidtim.radiomat.logoprovider/$name');
     }
     return Uri.file(file.path);
+  }
+
+  /// Zentriert zugeschnittenes, quadratisches Logo mit runden Ecken.
+  Future<Uint8List> _squareLogoBytes(String encoded) async {
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromList(base64Decode(encoded), completer.complete);
+    final image = await completer.future;
+    final side = image.width < image.height ? image.width : image.height;
+    final src = ui.Rect.fromCenter(
+      center: ui.Offset(image.width / 2, image.height / 2),
+      width: side.toDouble(),
+      height: side.toDouble(),
+    );
+    final dst = ui.Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble());
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.clipRRect(
+      ui.RRect.fromRectAndRadius(dst, ui.Radius.circular(side * 0.09)),
+    );
+    canvas.drawImageRect(image, src, dst, ui.Paint());
+    final picture = recorder.endRecording();
+    final squared = await picture.toImage(side, side);
+    final data = await squared.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) {
+      throw const FormatException('Logo konnte nicht kodiert werden');
+    }
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+  }
+
+  Future<File> _squareArtFile(String stationUuid) async {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory('${base.path}${Platform.pathSeparator}logo_cache');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final safe = stationUuid.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    return File('${dir.path}${Platform.pathSeparator}art_sq_$safe.png');
   }
 
   /// Kopiert eine mitgelieferte Flagge in den Cache und liefert eine

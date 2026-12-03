@@ -312,7 +312,10 @@ dieser Reihenfolge:
 6. Wikimedia Commons (nur in der manuellen Online-Logosuche)
 
 Für die Systemoberflächen gilt immer: eigenes Logo → Favicon → App-Icon als
-letztes Fallback. Unter Android werden Logo-Dateien über einen eigenen
+letztes Fallback. Jedes Logo wird zentriert auf ein Quadrat beschnitten und
+mit runden Ecken (entspricht 9 px) versehen – auch im „Now Playing"-Screen von
+Android Auto wirkt das Cover damit gleichmäßig. Das Ergebnis wird pro Sender
+im Logo-Cache gespeichert. Unter Android werden die Dateien über einen eigenen
 `ContentProvider` als `content://`-URI bereitgestellt, weil Android Auto keine
 app-privaten `file://`-Dateien öffnen kann.
 
