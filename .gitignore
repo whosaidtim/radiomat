@@ -24,3 +24,8 @@ Thumbs.db
 # Lokale Umgebung
 .env
 .env.*
+
+# Android Release-Signing (niemals einchecken)
+*.jks
+*.keystore
+android/key.properties

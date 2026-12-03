@@ -28,9 +28,11 @@ radiomat/
 │   ├── app-icon-background.png         # Adaptive-Icon-Hintergrund (Farbverlauf ohne Motiv)
 │   ├── app-icon-foreground.png         # Adaptive-Icon-Vordergrund (Radio ohne Schriftzug, 66%-Safe-Zone)
 │   └── app-icon-monochrome.png         # Monochrome Silhouette für Android-12-Themen
+├── .github/
+│   └── workflows/release.yml            # Tag-Workflow (v*): Tests, signierte APK, Linux-Tarball, Windows-ZIP, GitHub Release
 ├── analysis_options.yaml               # Linter-Konfiguration (flutter_lints)
 ├── pubspec.yaml                        # Abhängigkeiten (provider, http, media_kit, shared_preferences, file_picker, country_flags, path_provider, etc.)
-├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission)
+├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission, key.properties und proguard-rules.pro)
 ├── linux/                              # Linux-Desktop-Konfiguration
 ├── windows/                            # Windows-Desktop-Konfiguration
 └── lib/
@@ -293,4 +295,13 @@ Es gibt **keine globale, kostenlose und vollständige Radio-Logo-Datenbank**. Ra
 - **Anzeigename**: Überall **Radiomat** mit großem R – Android-Label, Linux-Fenstertitel/-App-Name und Windows-Dateieigenschaften.
 - **Android-Vollbild & Notch**: `SystemUiMode.immersiveSticky` in `main.dart` blendet Status- und Navigationsleiste aus. `android:windowFullscreen` und `android:windowLayoutInDisplayCutoutMode="shortEdges"` in den Android-Themes verhindern doppelte Ränder bzw. Letterboxing an Notch und Display-Aussparungen; `SafeArea` respektiert verbleibende Cutout-Insets.
 - **Icon neu generieren**: Nach dem Austauschen der Vorlage die drei Adaptiv-Layer neu erzeugen (Radio ohne Schriftzug in der Safe-Zone, geglätteter Farbverlauf als Hintergrund, weiße Silhouette als Monochrom-Layer), dann `dart run flutter_launcher_icons` ausführen. Das Linux-Icon entsteht aus der Vorlage als 512×512-PNG mit 64 px gerundeten, transparenten Ecken (`convert assets/app-icon.png -resize 512x512 \( +clone -alpha transparent -draw 'roundrectangle 0,0 511,511 64,64' \) -compose CopyOpacity -composite linux/radiomat-512.png`). Danach `bash linux/install_desktop_entry.sh` aufrufen, damit Desktop-Umgebungen das neue Icon übernehmen.
-- **Icon-Cache**: Launcher und Desktop-Umgebungen halten das alte Icon im Cache. Nach einem Icon-Wechsel unter Linux die Desktop-Verknüpfung neu installieren und ggf. die Sitzung neu starten; unter Android die App deinstallieren und neu installieren oder den Launcher-Cache leeren (`adb shell pm clear <launcher-package>`). Die Build-Nummer (`pubspec.yaml`, `+2`) wurde dafür erhöht.
+- **Icon-Cache**: Launcher und Desktop-Umgebungen halten das alte Icon im Cache. Nach einem Icon-Wechsel unter Linux die Desktop-Verknüpfung neu installieren und ggf. die Sitzung neu starten; unter Android die App deinstallieren und neu installieren oder den Launcher-Cache leeren (`adb shell pm clear <launcher-package>`). Die Build-Nummer (`pubspec.yaml`, aktuell `+3`) wurde dafür erhöht.
+
+---
+
+## 9. Release & Signing
+
+- **Android-Release-Signing**: Der Release-Keystore liegt außerhalb des Repositories unter `~/radiomat-release.jks` (Alias `radiomat`, JKS-Format, damit das separate Key-Passwort gilt). `android/app/build.gradle.kts` liest die Signing-Werte aus `android/key.properties` (lokal) oder – mit Vorrang – aus den Umgebungsvariablen `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Ohne Keystore bleibt der Build **unsigned**, statt stillschweigend mit Debug-Keys zu signieren. `*.jks`, `*.keystore` und `android/key.properties` sind in `.gitignore` eingetragen und werden nie eingecheckt.
+- **R8**: `android/app/proguard-rules.pro` behält `com.ryanheise.audioservice.**`, `com.alexmercerind.**` (media_kit) und die App-Klassen; `minifyEnabled`/`shrinkResources` sind für Release aktiv.
+- **GitHub Actions** (`.github/workflows/release.yml`): Trigger ist ein Push des Tags `v*` (z. B. `v1.0.1`). Zuerst läuft `flutter test`; danach bauen drei parallele Jobs Android (`flutter build apk --release`, signiert, umbenannt in `radiomat-<tag>-android.apk`), Linux (`libmpv-dev`, `mpv`, GTK/clang/cmake/ninja/pkg-config; `radiomat-<tag>-linux-x64.tar.gz`) und Windows (`radiomat-<tag>-windows-x64.zip`). `softprops/action-gh-release` hängt alle drei Artefakte mit generierten Release-Notes an das GitHub Release.
+- **Repository-Secrets** (einmalig in den GitHub-Repository-Einstellungen): `ANDROID_KEYSTORE_BASE64` (Base64 der JKS-Datei), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.
