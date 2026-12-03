@@ -26,7 +26,12 @@ jobs:
             if [ "$attempt" -eq 3 ]; then exit 1; fi
             sleep 5
           done
-          sudo apt-get install -y --no-install-recommends libmpv-dev mpv
+          for attempt in 1 2 3; do
+            if timeout 300s sudo apt-get install -y --no-install-recommends libmpv-dev mpv; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sudo apt-get clean
+            sleep 5
+          done
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -39,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -63,7 +68,7 @@ jobs:
       - run: flutter build apk --release
       - name: APK für Obtainium benennen
         run: cp build/app/outputs/flutter-apk/app-release.apk "radiomat-${{ github.ref_name }}-android.apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: android
           path: radiomat-*-android.apk
@@ -84,10 +89,15 @@ jobs:
             if [ "$attempt" -eq 3 ]; then exit 1; fi
             sleep 5
           done
-          sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libsecret-1-dev \
-            libmpv-dev mpv desktop-file-utils
+          for attempt in 1 2 3; do
+            if timeout 600s sudo apt-get install -y --no-install-recommends \
+              clang cmake ninja-build pkg-config \
+              libgtk-3-dev liblzma-dev libsecret-1-dev \
+              libmpv-dev mpv desktop-file-utils; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sudo apt-get clean
+            sleep 5
+          done
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -131,7 +141,7 @@ jobs:
           Description: Radiomat - Webradio im Fahrzeug-Cockpit-Stil
           EOF
           dpkg-deb --build --root-owner-group "$PKG" "radiomat-${{ github.ref_name }}-linux-x64.deb"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux
           path: |
@@ -167,8 +177,8 @@ jobs:
           heat.exe dir "build\windows\x64\runner\Release" -cg AppFiles -gg -scom -sreg -sfrag -srd -dr INSTALLFOLDER -var var.SourceDir -out windows\AppFiles.wxs
           New-Item -ItemType Directory -Force windows\wix-build | Out-Null
           candle.exe "-dVersion=$version" "-dSourceDir=build\windows\x64\runner\Release" windows\Product.wxs windows\AppFiles.wxs -out "windows\wix-build\"
-          light.exe -b "build\windows\x64\runner\Release" windows\wix-build\Product.wixobj windows\wix-build\AppFiles.wixobj -o "radiomat-${{ github.ref_name }}-windows-x64.msi"
-      - uses: actions/upload-artifact@v4
+          light.exe -b "build\windows\x64\runner\Release" -b "windows" windows\wix-build\Product.wixobj windows\wix-build\AppFiles.wixobj -o "radiomat-${{ github.ref_name }}-windows-x64.msi"
+      - uses: actions/upload-artifact@v6
         with:
           name: windows
           path: |
@@ -181,7 +191,7 @@ jobs:
     needs: [android, linux, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           path: artifacts
           merge-multiple: true
