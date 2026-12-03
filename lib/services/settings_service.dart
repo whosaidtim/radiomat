@@ -88,6 +88,7 @@ class SettingsService extends ChangeNotifier {
   static const String _prefsKeyDisplay = 'radiomat_player_display_config';
   static const String _prefsKeyTheme = 'radiomat_active_theme_id';
   static const String _prefsKeySleepTimer = 'radiomat_sleep_timer_seconds';
+  static const String _prefsKeyPlayerBar = 'radiomat_show_player_bar';
   static const String _legacyKeySleepTimerMinutes =
       'radiomat_sleep_timer_minutes';
 
@@ -105,6 +106,11 @@ class SettingsService extends ChangeNotifier {
 
   int? get sleepTimerSeconds => _sleepTimerSeconds;
 
+  /// Ob die untere Player-Leiste angezeigt wird.
+  bool _showPlayerBar = true;
+
+  bool get showPlayerBar => _showPlayerBar;
+
   SettingsService() {
     _load();
   }
@@ -114,6 +120,14 @@ class SettingsService extends ChangeNotifier {
     if (id == _activeThemeId) return;
     _activeThemeId = id;
     await _saveTheme();
+    notifyListeners();
+  }
+
+  /// Schaltet die Player-Leiste ein oder aus und speichert die Wahl.
+  Future<void> setShowPlayerBar(bool value) async {
+    if (value == _showPlayerBar) return;
+    _showPlayerBar = value;
+    await _savePlayerBar();
     notifyListeners();
   }
 
@@ -169,6 +183,15 @@ class SettingsService extends ChangeNotifier {
     }
   }
 
+  Future<void> _savePlayerBar() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefsKeyPlayerBar, _showPlayerBar);
+    } catch (e) {
+      debugPrint('Player-Leiste speichern fehlgeschlagen: $e');
+    }
+  }
+
   Future<void> _saveTheme() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -198,6 +221,7 @@ class SettingsService extends ChangeNotifier {
       if (theme != null && theme.isNotEmpty) {
         _activeThemeId = theme;
       }
+      _showPlayerBar = prefs.getBool(_prefsKeyPlayerBar) ?? true;
       final raw = prefs.getString(_prefsKeyDisplay);
       if (raw != null) {
         _displayConfig = PlayerDisplayConfig.fromJson(

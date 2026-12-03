@@ -56,8 +56,24 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     _publishState();
     unawaited(_publishMediaItem());
     unawaited(_publishQueue());
-    // ignore: deprecated_member_use
-    unawaited(AudioServiceBackground.notifyChildrenChanged(mediaRootTop));
+    _announceBrowseRoot();
+  }
+
+  /// Android Auto muss die Browse-Wurzel einmalig ankündigen.
+  /// `audio_service_mpris` (Linux) implementiert `notifyChildrenChanged`
+  /// nicht und würde mit einer UnimplementedError den App-Start abbrechen.
+  void _announceBrowseRoot() {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    unawaited(_notifyChildrenSafely());
+  }
+
+  Future<void> _notifyChildrenSafely() async {
+    try {
+      // ignore: deprecated_member_use
+      await AudioServiceBackground.notifyChildrenChanged(mediaRootTop);
+    } catch (e) {
+      debugPrint('Browse-Wurzel konnte nicht angekündigt werden: $e');
+    }
   }
 
   final RadioPlayerService player;

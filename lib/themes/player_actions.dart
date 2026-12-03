@@ -94,6 +94,30 @@ class RadiomatPlayerActions {
     player.playStation(target.station);
   }
 
+  /// Schaltet zum nächsten/vorherigen belegten Favoriten, ohne eine
+  /// Seiten-Seite zu bewegen (z. B. für die appweite Player-Leiste).
+  static Future<void> stepStation(
+    BuildContext context, {
+    required int direction,
+  }) async {
+    final favorites = context.read<FavoritesService>();
+    final player = context.read<RadioPlayerService>();
+    await favorites.ensureLoaded();
+    final stations = favorites.pages
+        .expand((page) => page.slots)
+        .where((slot) => slot.station != null)
+        .map((slot) => slot.station!)
+        .toList();
+    if (stations.isEmpty) return;
+
+    final currentUuid = player.currentStation?.stationUuid;
+    final index = currentUuid == null
+        ? -1
+        : stations.indexWhere((s) => s.stationUuid == currentUuid);
+    final next = (index + direction) % stations.length;
+    await player.playStation(stations[next]);
+  }
+
   /// Löst das gewünschte Anzeige-Feld strikt nach Nutzerwahl auf.
   /// Wenn für Titel/Interpret noch keine ICY-Daten vorliegen, rutscht NICHT
   /// das Land nach.

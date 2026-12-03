@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -98,6 +99,17 @@ void main() {
   late LogoCacheService logoCache;
   late SettingsService settings;
   late RadiomatAudioHandler handler;
+
+  // Auf Linux implementiert audio_service_mpris notifyChildrenChanged nicht.
+  // Die Handler-Tests müssen deshalb unter Linux-Plattform laufen, damit ein
+  // versehentlicher Aufruf beim Start sofort auffällt.
+  setUpAll(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+  });
+
+  tearDownAll(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});

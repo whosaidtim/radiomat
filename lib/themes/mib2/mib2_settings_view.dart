@@ -573,6 +573,33 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
           value: cfg.subLine2,
           onChanged: settings.setSubLine2,
         ),
+        const SizedBox(height: 24),
+        _SectionTitle('Player-Leiste', accentColor: ambient.colors.primary),
+        const SizedBox(height: 6),
+        const _Caption(
+          'Untere Leiste mit Senderlogo und Wiedergabe-Steuerung.',
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: _tileBase,
+          borderRadius: _tileRadius,
+          child: SwitchListTile(
+            value: settings.showPlayerBar,
+            onChanged: settings.setShowPlayerBar,
+            title: const Text(
+              'Player-Leiste anzeigen',
+              style: TextStyle(color: _tileInk),
+            ),
+            subtitle: const Text(
+              'Nur sichtbar, wenn ein Sender aktiv ist',
+              style: TextStyle(color: _tileInkSoft),
+            ),
+            tileColor: _tileBase,
+            shape: const RoundedRectangleBorder(borderRadius: _tileRadius),
+            activeColor: ambient.colors.accent,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+        ),
       ],
     );
   }
@@ -947,6 +974,7 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
       settings: {
         'displayConfig': settings.displayConfig.toJson(),
         'sleepTimerSeconds': settings.sleepTimerSeconds,
+        'showPlayerBar': settings.showPlayerBar,
       },
     );
     if (context.mounted) {

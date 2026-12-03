@@ -147,6 +147,10 @@ class ExportImportService {
       );
     }
     if (settingsService != null) {
+      final showBar = data.settings['showPlayerBar'];
+      if (showBar is bool) {
+        await settingsService.setShowPlayerBar(showBar);
+      }
       final seconds = data.settings['sleepTimerSeconds'];
       final legacyMinutes = data.settings['sleepTimerMinutes'];
       if (seconds is int) {

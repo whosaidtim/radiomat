@@ -20,11 +20,16 @@ class Mib2RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenSettings;
   final bool bottomBarExpanded;
 
+  /// Platz für die appweite Player-Leiste über der Navigation, damit sie
+  /// keine Favoriten-Kacheln verdeckt.
+  final double reservedBottom;
+
   const Mib2RadioPlayerView({
     super.key,
     this.onOpenStationList,
     this.onOpenSettings,
     this.bottomBarExpanded = false,
+    this.reservedBottom = 0,
   });
 
   @override
@@ -316,6 +321,9 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
             },
           ),
         ),
+
+        // Reservierter Platz für die Player-Leiste (über der Navigation).
+        if (widget.reservedBottom > 0) SizedBox(height: widget.reservedBottom),
 
         // Untere Navigationsleiste
         Mib2BottomBar(

@@ -6,6 +6,8 @@ kurzen Überblick gibt die [`README.md`](../README.md).
 ## Inhalt
 
 - [Cockpit-Themes](#cockpit-themes)
+  - [Anzeigereihenfolge](#anzeigereihenfolge)
+  - [Player-Leiste](#player-leiste)
 - [Player & Wiedergabe](#player--wiedergabe)
 - [Sleep-Timer](#sleep-timer)
 - [Systemweite Mediensteuerung & Android Auto](#systemweite-mediensteuerung--android-auto)
@@ -102,6 +104,23 @@ Player-Anzeige unabhängig belegen mit **Sendername**, **Titel**, **Interpret**,
 Interpret gewählt ist und noch keine ICY-Daten vorliegen, rutscht kein Land als
 Fallback nach. Das RCD-510-Theme zeigt fest Sendername, Interpret und Titel.
 
+### Player-Leiste
+
+Unabhängig vom Theme erscheint unten eine stark abgerundete Player-Leiste
+(16 px), sobald ein Sender aktiv ist. Das Cover folgt mit 11 px Radius und
+7 px Abstand ringum, sodass es links bündig mit oben/unten abschließt. Sie zeigt
+links das Senderlogo, danach Titel und
+Interpret in der im Setup gewählten Reihenfolge; der Sendername steht an der
+Stelle der Qualitätsangabe („Lossless“) hinter dem zweiten Feld. Rechts liegen
+**Play/Pause** (in der Akzentfarbe des Themes), **Vorheriger** und **Nächster**
+– die beiden Letzteren schalten durch die gespeicherten Favoriten.
+
+Der Abstand zur Theme-Navigation ist identisch mit dem links und rechts zum
+Fensterrand (10–20 px). Die Leiste nimmt dafür eigenen Platz ein:
+Favoriten-Kacheln und andere Inhalte werden nicht verdeckt. Im Setup unter
+**Darstellung › Anzeigereihenfolge** lässt sie sich mit „Player-Leiste anzeigen“
+ausschalten; die Wahl wird gespeichert und mit dem Backup gesichert.
+
 ---
 
 ## Player & Wiedergabe
@@ -173,7 +192,10 @@ angebunden. Unter Linux sorgt `audio_service_mpris` für MPRIS (D-Bus), sodass
 KDE Plasma, GNOME und andere Desktop-Umgebungen den Player anzeigen und
 steuern können. Unter Android nutzt die App eine MediaSession mit Foreground
 Service, Media-Button-Unterstützung und einem MediaBrowserService für Android
-Auto.
+Auto. Die einmalige Ankündigung der Browse-Wurzel
+(`notifyChildrenChanged`) erfolgt nur unter Android: `audio_service_mpris`
+implementiert sie unter Linux nicht und würde den Start mit einer
+`UnimplementedError` abbrechen.
 
 ### Was der Audio-Handler macht
 
@@ -422,7 +444,7 @@ Player.
 
 | Gruppe | Seiten |
 | :-- | :-- |
-| **Darstellung** | Theme, Farben, Anzeigereihenfolge |
+| **Darstellung** | Theme, Farben, Anzeigereihenfolge (inkl. Player-Leiste) |
 | **Wiedergabe** | Sleep-Timer |
 | **Inhalte** | Eigene Sender, Favoriten-Seiten |
 | **Sicherung** | Backup |
@@ -444,8 +466,8 @@ Der Export erzeugt eine `.radiomat`-Datei (JSON, UTF-8, `schemaVersion: 4`) übe
 - eigene Sender und Sender-Überschreibungen
 - automatisch aufgelösten Senderlogos (Base64, `stationLogos`)
 - aktives Cockpit-Theme (`activeThemeId`)
-- Player-Anzeige (`displayConfig`) und Sleep-Timer-Dauer
-  (`sleepTimerSeconds`)
+- Player-Anzeige (`displayConfig`), Sleep-Timer-Dauer (`sleepTimerSeconds`)
+  und die Sichtbarkeit der Player-Leiste (`showPlayerBar`)
 
 Der Import stellt diesen Stand auf einem anderen Gerät oder nach einer
 Neuinstallation wieder her. Das Format ist abwärtskompatibel zu v1–v4;

@@ -24,10 +24,14 @@ class Rns315RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenStationList;
   final VoidCallback? onOpenSettings;
 
+  /// Platz für die appweite Player-Leiste über der Navigation.
+  final double reservedBottom;
+
   const Rns315RadioPlayerView({
     super.key,
     this.onOpenStationList,
     this.onOpenSettings,
+    this.reservedBottom = 0,
   });
 
   @override
@@ -362,6 +366,8 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
             ),
           ),
 
+          if (widget.reservedBottom > 0)
+            SizedBox(height: widget.reservedBottom),
           Rns315BottomBar(
             height: barHeight,
             onStationListTap: widget.onOpenStationList,
