@@ -187,22 +187,44 @@ void main() {
     },
   );
 
-  test('Playback-State meldet playing und buffering korrekt', () async {
+  test('Genau drei Buttons: Prev, Pause, Next – ohne Stop-Button', () async {
     await player.playStation(a);
     expect(handler.playbackState.value.playing, isTrue);
     expect(
       handler.playbackState.value.processingState,
       AudioProcessingState.ready,
     );
-    expect(handler.playbackState.value.controls, contains(MediaControl.pause));
-
-    await handler.pause();
-    expect(handler.playbackState.value.playing, isFalse);
-    expect(handler.playbackState.value.controls, contains(MediaControl.play));
-
-    await handler.play();
-    expect(handler.playbackState.value.playing, isTrue);
+    expect(
+      handler.playbackState.value.controls,
+      orderedEquals([
+        MediaControl.skipToPrevious,
+        MediaControl.pause,
+        MediaControl.skipToNext,
+      ]),
+    );
+    expect(
+      handler.playbackState.value.systemActions,
+      isNot(contains(MediaAction.stop)),
+    );
   });
+
+  test(
+    'Pause-Button stoppt den Stream; Play startet denselben Sender erneut',
+    () async {
+      await player.playStation(a);
+      await handler.pause();
+      expect(player.currentStation, isNull);
+      expect(handler.playbackState.value.controls, contains(MediaControl.play));
+
+      await handler.play();
+      expect(player.currentStation, a);
+      expect(player.played, [a, a]);
+      expect(
+        handler.playbackState.value.controls,
+        contains(MediaControl.pause),
+      );
+    },
+  );
 
   test('skipToNext und skipToPrevious blättern durch die Favoriten', () async {
     await player.playStation(a);
@@ -255,16 +277,22 @@ void main() {
     expect(player.played, [c]);
   });
 
-  test('stop setzt den Player zurück und meldet idle', () async {
+  test('Stopp behält den letzten Sender als Last State', () async {
     await player.playStation(a);
+    await settle();
+    final before = handler.mediaItem.value;
     await handler.stop();
     await settle();
+
     expect(player.currentStation, isNull);
-    // Nach dem Stopp bleibt ein gültiges Platzhalter-Item für MPRIS.
-    expect(handler.mediaItem.value!.id, 'radiomat_idle');
+    // Die Benachrichtigung zeigt weiter den Sender, nicht Radiomat/Webradio.
+    expect(handler.mediaItem.value, same(before));
+    expect(handler.mediaItem.value!.id, '${mediaStationPrefix}a');
+    expect(handler.mediaItem.value!.displayTitle, 'N-JOY');
     expect(
       handler.playbackState.value.processingState,
-      AudioProcessingState.idle,
+      AudioProcessingState.ready,
     );
+    expect(handler.playbackState.value.playing, isFalse);
   });
 }

@@ -208,6 +208,11 @@ Der `RadiomatAudioHandler` spiegelt den bestehenden `media_kit`-Player:
   steht der Interpret oben und der Titel darunter – genauso unter Linux und
   Android. Fehlen ICY-Daten, wird der Sendername als Fallback verwendet.
   Änderungen wirken sofort.
+- **Last State:** Nach dem Stoppen bleibt die Benachrichtigung sichtbar und
+  zeigt weiter den zuletzt gehörten Sender mit Logo und Titeldaten. Der Zustand
+  wechselt auf „nicht spielend"; ein Tipp auf Play startet exakt diesen Sender
+  erneut. Es gibt kein kurzes Verschwinden und keinen Rückfall auf
+  „Radiomat/Webradio".
 - **Audio-Fokus:** Über `audio_session` pausiert die Wiedergabe bei Anrufen
   oder Navi-Ansagen und wird danach automatisch fortgesetzt. Beim Trennen von
   Kopfhörern wird pausiert.

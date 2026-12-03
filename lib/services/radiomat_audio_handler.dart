@@ -61,6 +61,10 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   int _metadataGeneration = 0;
   String? _lastMediaSignature;
 
+  /// Letztes vollständiges MediaItem. Bleibt nach dem Stoppen erhalten, damit
+  /// die System-Benachrichtigung weiter den Sender zeigt (Last State).
+  MediaItem? _lastStationItem;
+
   /// `true`, wenn eine vorübergehende Unterbrechung (Anruf, Navi-Ansage)
   /// aktiv ist. Danach wird die Wiedergabe automatisch fortgesetzt.
   bool _pausedByInterruption = false;
@@ -92,7 +96,7 @@ class RadiomatAudioHandler extends BaseAudioHandler {
       session.interruptionEventStream.listen(_onInterruption);
       session.becomingNoisyEventStream.listen((_) {
         // Kopfhörer getrennt: Wiedergabe pausieren, aber den Sender behalten.
-        if (player.isPlaying) pause();
+        unawaited(_pauseForInterruption());
       });
     } catch (e) {
       debugPrint('Audio-Session-Konfiguration fehlgeschlagen: $e');
@@ -103,12 +107,12 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     if (event.begin) {
       if (player.isPlaying) {
         _pausedByInterruption = true;
-        pause();
+        unawaited(_pauseForInterruption());
       }
     } else if (_pausedByInterruption) {
       _pausedByInterruption = false;
       // Nur fortsetzen, wenn der Sender noch aktiv ist.
-      if (player.hasActiveStation) play();
+      if (player.hasActiveStation) unawaited(_resumeAfterInterruption());
     }
   }
 
@@ -216,18 +220,26 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     final generation = ++_metadataGeneration;
     final station = player.currentStation;
     if (station == null) {
-      _lastMediaSignature = 'idle';
-      // Kein `null`: das MPRIS-Plugin erwartet ein MediaItem mit Metadaten,
-      // sonst bleibt der Player unter Linux unsichtbar.
-      mediaItem.add(
-        const MediaItem(
-          id: 'radiomat_idle',
-          title: 'Radiomat',
-          album: 'Radiomat',
-          artist: 'Webradio',
-          playable: false,
-        ),
-      );
+      // Nach dem Stoppen weiter den letzten Sender mit seinen Metadaten
+      // anzeigen – genau wie im Player die zuletzt aktive Kachel. Erst wenn
+      // noch nie ein Sender lief, erscheint der Radiomat-Platzhalter.
+      final last = _lastStationItem;
+      if (last != null) {
+        _lastMediaSignature = 'last:$generation';
+        mediaItem.add(last);
+      } else {
+        _lastMediaSignature = 'idle';
+        // Kein `null`: das MPRIS-Plugin erwartet ein MediaItem mit Metadaten.
+        mediaItem.add(
+          const MediaItem(
+            id: 'radiomat_idle',
+            title: 'Radiomat',
+            album: 'Radiomat',
+            artist: 'Webradio',
+            playable: false,
+          ),
+        );
+      }
       return;
     }
 
@@ -256,18 +268,18 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     final artUri = await _artUri(station);
     if (generation != _metadataGeneration || _disposed) return;
     _lastMediaSignature = signature;
-    mediaItem.add(
-      _mediaItemFor(station).copyWith(
-        title: title,
-        artist: displayArtist,
-        artUri: artUri,
-        // Android nutzt drei getrennte Zeilen: Sendername ganz oben,
-        // darunter die konfigurierten Titel-/Interpret-Felder.
-        displayTitle: name,
-        displaySubtitle: title,
-        displayDescription: displayArtist,
-      ),
+    final item = _mediaItemFor(station).copyWith(
+      title: title,
+      artist: displayArtist,
+      artUri: artUri,
+      // Android nutzt drei getrennte Zeilen: Sendername ganz oben,
+      // darunter die konfigurierten Titel-/Interpret-Felder.
+      displayTitle: name,
+      displaySubtitle: title,
+      displayDescription: displayArtist,
     );
+    _lastStationItem = item;
+    mediaItem.add(item);
   }
 
   void _publishQueue() {
@@ -280,6 +292,8 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     final error = player.errorMessage;
     final processing = error != null
         ? AudioProcessingState.error
+        : station == null && _lastStationItem != null
+        ? AudioProcessingState.ready
         : station == null
         ? AudioProcessingState.idle
         : player.isBuffering
@@ -288,21 +302,23 @@ class RadiomatAudioHandler extends BaseAudioHandler {
         ? AudioProcessingState.ready
         : AudioProcessingState.ready;
 
+    // Genau drei native Buttons: Prev, Play/Pause, Next. `MediaControl.stop`
+    // wird bewusst nicht verwendet – Android 13+ fügt dafür einen zusätzlichen
+    // CustomAction-Button links ein. Der Pause-Button führt stattdessen die
+    // Stopp-Aktion aus (siehe pause()).
     final controls = <MediaControl>[
       MediaControl.skipToPrevious,
       if (player.isPlaying) MediaControl.pause else MediaControl.play,
-      MediaControl.stop,
       MediaControl.skipToNext,
     ];
 
     playbackState.add(
       PlaybackState(
         controls: controls,
-        androidCompactActionIndices: const [0, 1, 3],
+        androidCompactActionIndices: const [0, 1, 2],
         systemActions: const <MediaAction>{
           MediaAction.play,
           MediaAction.pause,
-          MediaAction.stop,
           MediaAction.skipToNext,
           MediaAction.skipToPrevious,
         },
@@ -334,6 +350,12 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   Future<void> play() async {
     final station = player.currentStation;
     if (station == null) {
+      // Nach dem Stopp den zuletzt gehörten Sender erneut starten – genau wie
+      // ein zweiter Tipp auf die aktiv gewesene Kachel.
+      if (_recent.isNotEmpty) {
+        await player.playStation(_recent.first);
+        return;
+      }
       final items = _orderedFavorites;
       if (items.isEmpty) return;
       await player.playStation(items.first);
@@ -344,9 +366,22 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     }
   }
 
+  /// Der System-Pause-Button stoppt den Stream und entfernt den Sender –
+  /// identisch zum Antippen der aktiven Kachel. Danach zeigt die Oberfläche
+  /// Play, womit derselbe Sender erneut gestartet wird.
   @override
-  Future<void> pause() async {
+  Future<void> pause() => stop();
+
+  /// Echte Pause für Audio-Fokus-Unterbrechungen (Anruf, Navi, Kopfhörer).
+  Future<void> _pauseForInterruption() async {
     if (player.isPlaying) await player.togglePlayPause();
+  }
+
+  Future<void> _resumeAfterInterruption() async {
+    final station = player.currentStation;
+    if (station != null && !player.isPlaying) {
+      await player.playStation(station);
+    }
   }
 
   @override

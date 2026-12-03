@@ -76,7 +76,9 @@ class _AudioServiceBootstrapState extends State<_AudioServiceBootstrap> {
           androidNotificationChannelDescription:
               'Steuerung der Radiomat-Webradio-Wiedergabe',
           androidNotificationOngoing: false,
-          androidStopForegroundOnPause: true,
+          // Die Benachrichtigung bleibt auch nach Stopp sichtbar und zeigt
+          // den zuletzt gehörten Sender (mit Play-Button zum Wiederstart).
+          androidStopForegroundOnPause: false,
           androidResumeOnClick: true,
           notificationColor: const Color(0xFF00B0F0),
           androidBrowsableRootExtras: const <String, dynamic>{
