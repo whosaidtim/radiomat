@@ -2,7 +2,7 @@ name: radiomat
 description: "Radiomat – Dein Webradio im Fahrzeug-Cockpit-Stil."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.14.0
@@ -35,8 +35,14 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "assets/app-icon.png"
-  adaptive_icon_background: "#000000"
-  adaptive_icon_foreground: "assets/app-icon.png"
+  # Adaptive Icons: Vordergrund ohne Schriftzug in der 66%-Safe-Zone,
+  # Hintergrund als Farbverlauf und Monochrom-Layer fuer Android 12-Themen.
+  # So bleibt das Icon in Kreis, Squircle und abgerundeten Quadraten gut lesbar.
+  adaptive_icon_background: "assets/app-icon-background.png"
+  adaptive_icon_foreground: "assets/app-icon-foreground.png"
+  # Das Asset hat die Safe-Zone bereits eingebaut, daher keinen zusätzlichen Inset.
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: "assets/app-icon-monochrome.png"
   windows:
     generate: true
     image_path: "assets/app-icon.png"

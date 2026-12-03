@@ -148,12 +148,19 @@ flutter analyze
 flutter test
 ```
 
-Das App-Icon wird aus `assets/app-icon.png` erzeugt. Nach Austausch der Vorlage:
+Das App-Icon wird aus `assets/app-icon.png` erzeugt. Für Android gibt es zusätzlich
+Adaptive-Icon-Layer (Hintergrund, Vordergrund ohne Schriftzug, Monochrom) für Kreis,
+Squircle und abgerundete Quadrate; unter Linux ist das Desktop-Icon an den Ecken
+abgerundet. Nach Austausch der Vorlage bzw. der Layer:
 
 ```bash
 dart run flutter_launcher_icons
-convert assets/app-icon.png -resize 512x512 linux/radiomat-512.png
+convert assets/app-icon.png -resize 512x512 \( +clone -alpha transparent -draw 'roundrectangle 0,0 511,511 64,64' \) -compose CopyOpacity -composite linux/radiomat-512.png
+bash linux/install_desktop_entry.sh
 ```
+
+Falls Launcher oder Desktop das alte Icon noch zeigen: App neu installieren bzw.
+die Desktop-Verknüpfung erneut installieren und die Sitzung neu starten.
 
 ---
 
