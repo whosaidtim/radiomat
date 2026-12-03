@@ -49,6 +49,9 @@ class Mib2FavoritesGrid extends StatelessWidget {
         final h = constraints.maxHeight;
         final horizontalPadding = (w * 0.025).clamp(8.0, 48.0);
         final gap = (w * 0.015).clamp(5.0, 28.0);
+        // Immer sichtbarer Abstand zur Kopfzeile bzw. zu den Punkten – auch
+        // wenn bei aktiver Player-Leiste wenig Höhe übrig bleibt.
+        final verticalPadding = (h * 0.03).clamp(10.0, 20.0);
 
         // Querformat/Desktop: eine Reihe mit sechs Kacheln. Hochformat:
         // zwei Reihen mit je drei Kacheln untereinander.
@@ -58,20 +61,39 @@ class Mib2FavoritesGrid extends StatelessWidget {
 
         final usableWidth = w - (horizontalPadding * 2) - (gap * (columns - 1));
         final maxTileByWidth = usableWidth / columns;
-        // Jede Zeile benötigt vertikal: Logo (tileSize) + Abstand + Beschriftung.
-        // fontSize ≈ tileSize*0.13, Abstand ≈ tileSize*0.06, zusammen ca. 1.22.
-        final maxTileByHeight = h.isFinite
-            ? (h - gap * (rows - 1)) / (rows * 1.25)
-            : maxTileByWidth;
+        // Jede Zeile benötigt vertikal: Logo + Abstand + Beschriftung.
+        // Schriftgröße und Abstand haben Mindestwerte (10 px / 4 px); bei
+        // kleinen Kacheln ist der Faktor daher größer als die Faustregel 1.25.
+        // Die Kachel wird passend zur verfügbaren Zeilenhöhe iterativ verkleinert.
+        double fontSizeFor(double size) => (size * 0.13).clamp(10.0, 20.0);
+        double rowHeightFor(double size) =>
+            size + (size * 0.06).clamp(4.0, 10.0) + fontSizeFor(size) * 1.7;
+
+        var maxTileByHeight = maxTileByWidth;
+        if (h.isFinite) {
+          final usableHeight = math.max(0.0, h - verticalPadding * 2);
+          final availablePerRow = (usableHeight - gap * (rows - 1)) / rows;
+          for (var i = 0; i < 4; i++) {
+            final rowHeight = rowHeightFor(maxTileByHeight);
+            if (rowHeight <= availablePerRow) break;
+            maxTileByHeight = math.max(
+              0.0,
+              maxTileByHeight * availablePerRow / rowHeight,
+            );
+          }
+        }
 
         final tileSize = math
             .min(maxTileByWidth, maxTileByHeight)
-            .clamp(42.0, 280.0);
-        final fontSize = (tileSize * 0.13).clamp(10.0, 20.0);
+            .clamp(36.0, 280.0);
+        final fontSize = fontSizeFor(tileSize);
 
         return Center(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding,
+              vertical: verticalPadding,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

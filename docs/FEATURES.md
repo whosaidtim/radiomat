@@ -40,7 +40,9 @@ Das Referenz-Theme im Stil des VW Discover Media (MIB2/MIB2.5):
 
 - Sechs rechteckige Favoriten-Kacheln pro Seite, bis zu 18 Seiten.
 - Im Querformat stehen alle sechs nebeneinander, im Hochformat in zwei Reihen
-  zu je drei.
+  zu je drei. Zwischen Kopfzeile und Kacheln bleibt immer ein Abstand von
+  10–20 px; die Kacheln werden dafür passend zur verfügbaren Höhe verkleinert,
+  auch wenn die Player-Leiste aktiv ist.
 - Frei konfigurierbare, dreizeilige Kopfzeile.
 - Animierte untere Navigationsleiste mit „Webradio“ (mit „Band“-Eintrag),
   „Senderliste“ und „Setup“.
@@ -107,9 +109,12 @@ Fallback nach. Das RCD-510-Theme zeigt fest Sendername, Interpret und Titel.
 ### Player-Leiste
 
 Unabhängig vom Theme erscheint unten eine stark abgerundete Player-Leiste
-(16 px), sobald ein Sender aktiv ist. Das Cover folgt mit 11 px Radius und
-7 px Abstand ringum, sodass es links bündig mit oben/unten abschließt. Sie zeigt
-links das Senderlogo, danach Titel und
+(16 px), sobald ein Sender aktiv ist. Ihre Höhe richtet sich nach der kürzeren
+Bildschirmseite (46–68 px), damit sie auch im Hochformat nicht überproportional
+wirkt; Cover, Schrift und Bedienelemente skalieren mit und die Textzeilen
+passen sich der Innenhöhe an. Das Cover folgt mit
+11 px Radius und 7 px Abstand ringum, sodass es links bündig mit oben/unten
+abschließt. Sie zeigt links das Senderlogo, danach Titel und
 Interpret in der im Setup gewählten Reihenfolge; der Sendername steht an der
 Stelle der Qualitätsangabe („Lossless“) hinter dem zweiten Feld. Rechts liegen
 **Play/Pause** (in der Akzentfarbe des Themes), **Vorheriger** und **Nächster**

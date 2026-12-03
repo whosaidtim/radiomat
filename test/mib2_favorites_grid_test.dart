@@ -63,6 +63,13 @@ void main() {
     expect(columns.length, 3);
   });
 
+  testWidgets('Sehr flache Fenster erzeugen keinen Höhen-Overflow', (
+    tester,
+  ) async {
+    await pumpGrid(tester, const Size(900, 75));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Querformat zeigt weiterhin eine Reihe mit sechs Kacheln', (
     tester,
   ) async {

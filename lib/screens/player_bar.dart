@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -53,7 +55,11 @@ const double _playerBarInset = 7;
 double playerBarHeight(MediaQueryData media) {
   final h =
       media.size.height - media.padding.vertical - media.viewInsets.vertical;
-  return (h * 0.082).clamp(58.0, 76.0);
+  final w = media.size.width;
+  // Auf schmalen Displays (vor allem Hochformat) bestimmt die kürzere Seite
+  // die Größe, damit die Leiste nicht überproportional wirkt.
+  final shortSide = w < h ? w : h;
+  return (shortSide * 0.14).clamp(46.0, 68.0);
 }
 
 /// Gemeinsamer Abstand der Leiste zur unteren Navigation sowie links und
@@ -91,8 +97,18 @@ class PlayerBar extends StatelessWidget {
     final barHeight = playerBarHeight(media);
     // Das Cover schließt links bündig ab: gleicher Abstand wie oben/unten.
     final logoSize = barHeight - _playerBarInset * 2;
-    final controlSize = (barHeight * 0.62).clamp(32.0, 46.0);
-    final controlGap = (media.size.width * 0.016).clamp(10.0, 18.0);
+    final controlSize = (barHeight * 0.62).clamp(28.0, 42.0);
+    final controlGap = (media.size.width * 0.02).clamp(8.0, 16.0);
+    // Die zwei Textzeilen müssen in die Innenhöhe passen – sonst meldet der
+    // RenderFlex bei kleinen Leisten einen Überlauf.
+    final contentHeight = barHeight - _playerBarInset * 2;
+    final titleSize = math
+        .min((barHeight * 0.26).clamp(12.0, 16.0), contentHeight * 0.34)
+        .clamp(10.0, 16.0);
+    final subtitleSize = math
+        .min((barHeight * 0.21).clamp(10.0, 13.0), contentHeight * 0.26)
+        .clamp(9.0, 13.0);
+    final textGap = barHeight < 52 ? 0.0 : 2.0;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.25,
@@ -135,21 +151,21 @@ class PlayerBar extends StatelessWidget {
                       lines.first,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 16,
+                        fontSize: titleSize,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     if (lines.second.isNotEmpty) ...[
-                      const SizedBox(height: 2),
+                      SizedBox(height: textGap),
                       Text(
                         lines.second,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFA5A5AA),
-                          fontSize: 13,
+                        style: TextStyle(
+                          color: const Color(0xFFA5A5AA),
+                          fontSize: subtitleSize,
                         ),
                       ),
                     ],
