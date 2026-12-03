@@ -13,7 +13,12 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      # media_kit_libs_linux lädt bei jedem Test-Import libmpv dynamisch.
+      - name: System-Dependencies für media_kit installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmpv-dev mpv
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -25,7 +30,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -61,7 +66,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: System-Dependencies installieren
         run: |
           sudo apt-get update
@@ -87,7 +92,7 @@ jobs:
     needs: test
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
