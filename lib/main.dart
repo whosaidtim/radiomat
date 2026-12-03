@@ -82,8 +82,13 @@ class _AudioServiceBootstrapState extends State<_AudioServiceBootstrap> {
           androidResumeOnClick: true,
           notificationColor: const Color(0xFF00B0F0),
           androidBrowsableRootExtras: const <String, dynamic>{
-            'media.search.browsable': true,
-            'media.search.supported': true,
+            // Android Auto: Suchfeld (Tastatur/Sprache) aktivieren.
+            'android.media.browse.SEARCH_SUPPORTED': true,
+            AndroidContentStyle.supportedKey: true,
+            AndroidContentStyle.browsableHintKey:
+                AndroidContentStyle.listItemHintValue,
+            AndroidContentStyle.playableHintKey:
+                AndroidContentStyle.listItemHintValue,
           },
         ),
       );

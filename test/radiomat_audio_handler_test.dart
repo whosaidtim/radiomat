@@ -273,46 +273,36 @@ void main() {
     expect(handler.mediaItem.value!.album, 'Mein N-JOY');
   });
 
-  test('Browse-Tree liefert Favoriten und eigene Sender', () async {
-    await customStations.addStation(
-      const RadioStation(
-        stationUuid: 'x',
-        name: 'Mein Radio',
-        urlResolved: 'u',
-      ),
-    );
+  test('Browse-Tree hat Favoriten, Länder und Kategorien', () async {
     final root = await handler.getChildren('root');
     expect(
       root.map((item) => item.id),
-      containsAll([mediaRootFavorites, mediaRootCustom]),
+      orderedEquals([mediaRootFavorites, mediaRootBrowse]),
     );
-    expect(root.first.playable, isFalse);
+    expect(root.every((item) => item.playable == false), isTrue);
+
+    final browse = await handler.getChildren(mediaRootBrowse);
+    expect(
+      browse.map((item) => item.id),
+      orderedEquals([mediaRootCountries, mediaRootCategories]),
+    );
 
     final favs = await handler.getChildren(mediaRootFavorites);
     expect(
       favs.map((item) => item.title),
       containsAll(['N-JOY', 'NDR 2', 'ENERGY']),
     );
+  });
 
-    final customs = await handler.getChildren(mediaRootCustom);
-    expect(customs.single.title, 'Mein Radio');
+  test('leere Suche liefert keine Ergebnisse', () async {
+    expect(await handler.search(''), isEmpty);
+    expect(await handler.search('   '), isEmpty);
   });
 
   test('Jeder Sender im Browse-Tree hat ein Artwork', () async {
     final favs = await handler.getChildren(mediaRootFavorites);
     expect(favs, hasLength(3));
     expect(favs.every((item) => item.artUri != null), isTrue);
-
-    await customStations.addStation(
-      const RadioStation(
-        stationUuid: 'x',
-        name: 'Mein Radio',
-        urlResolved: 'u',
-        customLogoBase64: 'aGVsbG8=', // "hello"
-      ),
-    );
-    final customs = await handler.getChildren(mediaRootCustom);
-    expect(customs.single.artUri, isNotNull);
   });
 
   test('playFromMediaId startet den passenden Sender direkt', () async {

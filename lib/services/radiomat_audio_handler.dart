@@ -5,15 +5,25 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/radio_station.dart';
+import 'auto_browse_labels.dart';
 import 'custom_stations_service.dart';
 import 'favorites_service.dart';
 import 'logo_cache_service.dart';
+import 'radio_browser_api.dart';
 import 'radio_player_service.dart';
 import 'settings_service.dart';
 
 /// Wurzel-IDs des Android-Auto-Browse-Trees.
 const String mediaRootFavorites = 'radiomat_root_favorites';
-const String mediaRootCustom = 'radiomat_root_custom';
+const String mediaRootBrowse = 'radiomat_root_browse';
+const String mediaRootCountries = 'radiomat_root_countries';
+const String mediaRootCategories = 'radiomat_root_categories';
+
+/// Präfix für Länder- und Kategorie-Ordner.
+const String mediaCountryPrefix = 'country:';
+const String mediaTagPrefix = 'tag:';
+const String mediaStatePrefix = 'state:';
+const String mediaAllPrefix = 'all:';
 
 /// `audio_service` verwendet für die Root-Ebene die feste ID `root`.
 const String mediaRootTop = 'root';
@@ -46,6 +56,8 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     _publishState();
     unawaited(_publishMediaItem());
     unawaited(_publishQueue());
+    // ignore: deprecated_member_use
+    unawaited(AudioServiceBackground.notifyChildrenChanged(mediaRootTop));
   }
 
   final RadioPlayerService player;
@@ -78,6 +90,13 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   /// Letzte Senderliste in der Reihenfolge Favoriten-Seite/Slot.
   List<RadioStation> _orderedFavorites = [];
 
+  /// Zwischenspeicher für die Browse-Welt (Länder, Kategorien, Sender).
+  List<RadioCountry>? _countries;
+  List<RadioState>? _states;
+  Map<String, int>? _tagCounts;
+  final Map<String, RadioStation> _browsedStations = {};
+
+  /// Gewählte Sortierung der Android-Auto-Bibliothek.
   /// Letzte Sender, die über das System gestartet wurden (für "Zuletzt gehört").
   final List<RadioStation> _recent = [];
 
@@ -402,6 +421,15 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     await logoCache.ensureLoaded();
   }
 
+  @override
+  Future<dynamic> customAction(
+    String name, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    debugPrint('AA_CUSTOM $name extras=$extras');
+    return null;
+  }
+
   Future<void> _activateAudioSession() async {
     try {
       await _session?.setActive(true);
@@ -494,6 +522,8 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   }
 
   RadioStation? _findStation(String uuid) {
+    final browsed = _browsedStations[uuid];
+    if (browsed != null) return browsed;
     for (final station in _orderedFavorites) {
       if (station.stationUuid == uuid) return station;
     }
@@ -510,6 +540,134 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   // Android Auto Browse-Tree
   // ---------------------------------------------------------------------------
 
+  /// Browsbarer Ordner (kein direkt abspielbarer Sender).
+  MediaItem _folderItem(
+    String id,
+    String title, {
+    String? subtitle,
+    Uri? artUri,
+  }) {
+    return MediaItem(
+      id: id,
+      title: title,
+      displaySubtitle: subtitle,
+      artUri: artUri,
+      playable: false,
+      extras: <String, dynamic>{
+        AndroidContentStyle.browsableHintKey:
+            AndroidContentStyle.listItemHintValue,
+      },
+    );
+  }
+
+  /// Merkt sich API-Sender, damit `playFromMediaId` sie später findet.
+  Future<List<MediaItem>> _stationItems(List<RadioStation> stations) async {
+    for (final station in stations) {
+      if (station.stationUuid.isEmpty) continue;
+      _browsedStations[station.stationUuid] = station;
+    }
+    // Nicht unbegrenzt wachsen lassen (Insertion-Order-Map).
+    while (_browsedStations.length > 500) {
+      _browsedStations.remove(_browsedStations.keys.first);
+    }
+    return Future.wait(stations.map(_fullMediaItemFor));
+  }
+
+  Future<List<RadioCountry>> _sortedCountries() async {
+    _countries ??= await RadioBrowserApi.getCountries(sortByCount: true);
+    final sorted = List<RadioCountry>.from(_countries!);
+    sorted.sort((a, b) => b.stationCount.compareTo(a.stationCount));
+    return sorted;
+  }
+
+  Future<List<MediaItem>> _folderItemsForCountries(
+    List<RadioCountry> countries,
+  ) async {
+    return Future.wait(
+      countries.take(60).map((country) async {
+        final flag = await logoCache.flagUri(country.isoCode);
+        return _folderItem(
+          '$mediaCountryPrefix${country.name}',
+          autoCountryLabel(country.name, country.isoCode),
+          subtitle: '${country.stationCount} Sender',
+          artUri: flag,
+        );
+      }),
+    );
+  }
+
+  Future<List<MapEntry<String, int>>> _sortedTags() async {
+    _tagCounts ??= await RadioBrowserApi.getTagCounts(limit: 200);
+    final sorted = List<MapEntry<String, int>>.from(_tagCounts!.entries);
+    sorted.sort(
+      (a, b) =>
+          autoTagLabel(a.key)
+              .toLowerCase()
+              .compareTo(autoTagLabel(b.key).toLowerCase()),
+    );
+    return sorted;
+  }
+
+  List<RadioStation> _sortedStationItems(List<RadioStation> stations) {
+    final sorted = List<RadioStation>.from(stations);
+    sorted.sort((a, b) => b.votes.compareTo(a.votes));
+    return sorted;
+  }
+
+  /// Bundesländer/Staaten eines Landes inklusive "Alle Sender".
+  Future<List<MediaItem>> _countryChildren(
+    String country,
+    String isoCode,
+  ) async {
+    final items = <MediaItem>[
+      _folderItem('$mediaAllPrefix$country', 'Alle Sender'),
+    ];
+    if (isoCode.toUpperCase() == 'DE') {
+      for (final state in _germanStates) {
+        items.add(_folderItem('$mediaStatePrefix$state', state));
+      }
+      return items;
+    }
+    _states ??= await RadioBrowserApi.getStates();
+    final states =
+        _states!
+            .where(
+              (state) =>
+                  state.countryCode.toUpperCase() == isoCode.toUpperCase(),
+            )
+            .toList()
+          ..sort((a, b) => b.stationCount.compareTo(a.stationCount));
+    for (final state in states.take(20)) {
+      items.add(
+        _folderItem(
+          '$mediaStatePrefix${state.name}',
+          state.name,
+          subtitle: '${state.stationCount} Sender',
+        ),
+      );
+    }
+    return items;
+  }
+
+  static const List<String> _germanStates = [
+    'Baden-Württemberg',
+    'Bayern',
+    'Berlin',
+    'Brandenburg',
+    'Bremen',
+    'Hamburg',
+    'Hessen',
+    'Mecklenburg-Vorpommern',
+    'Niedersachsen',
+    'Nordrhein-Westfalen',
+    'Rheinland-Pfalz',
+    'Saarland',
+    'Sachsen',
+    'Sachsen-Anhalt',
+    'Schleswig-Holstein',
+    'Thüringen',
+  ];
+
   @override
   Future<List<MediaItem>> getChildren(
     String parentMediaId, [
@@ -517,29 +675,117 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   ]) async {
     // Android Auto fragt die Bibliothek ggf. bevor die App sichtbar ist.
     await _ensureLibraryLoaded();
+    const maxItems = 60;
+
     if (parentMediaId == mediaRootTop) {
       return [
-        MediaItem(
-          id: mediaRootFavorites,
-          title: 'Favoriten',
-          album: 'Radiomat',
-          playable: false,
-        ),
-        MediaItem(
-          id: mediaRootCustom,
-          title: 'Eigene Sender',
-          album: 'Radiomat',
-          playable: false,
-        ),
+        _folderItem(mediaRootFavorites, 'Favoriten'),
+        _folderItem(mediaRootBrowse, 'Senderliste'),
       ];
     }
+
     if (parentMediaId == mediaRootFavorites) {
-      return Future.wait(_favoriteStations().map(_fullMediaItemFor));
+      return _stationItems(_favoriteStations());
     }
-    if (parentMediaId == mediaRootCustom) {
-      return Future.wait(customStations.stations.map(_fullMediaItemFor));
+
+    if (parentMediaId == mediaRootBrowse) {
+      return [
+        _folderItem(mediaRootCountries, 'Sender nach Land'),
+        _folderItem(mediaRootCategories, 'Sender nach Kategorie'),
+      ];
     }
+
+    if (parentMediaId == mediaRootCountries) {
+      final countries = await _sortedCountries();
+      return await _folderItemsForCountries(countries);
+    }
+
+    if (parentMediaId == mediaRootCategories) {
+      final tags = await _sortedTags();
+      return tags
+          .take(maxItems)
+          .map(
+            (entry) => _folderItem(
+              '$mediaTagPrefix${entry.key}',
+              autoTagLabel(entry.key),
+              subtitle: '${entry.value} Sender',
+            ),
+          )
+          .toList();
+    }
+
+    if (parentMediaId.startsWith(mediaCountryPrefix)) {
+      final country = parentMediaId.substring(mediaCountryPrefix.length);
+      RadioCountry? match;
+      for (final item in _countries ?? const <RadioCountry>[]) {
+        if (item.name.toLowerCase() == country.toLowerCase()) {
+          match = item;
+          break;
+        }
+      }
+      return _countryChildren(country, match?.isoCode ?? '');
+    }
+
+    if (parentMediaId.startsWith(mediaAllPrefix)) {
+      final country = parentMediaId.substring(mediaAllPrefix.length);
+      final stations = await RadioBrowserApi.getByCountry(
+        country,
+        limit: maxItems,
+      );
+      return _stationItems(_sortedStationItems(stations));
+    }
+
+    if (parentMediaId.startsWith(mediaStatePrefix)) {
+      final state = parentMediaId.substring(mediaStatePrefix.length);
+      final stations = await RadioBrowserApi.getByState(state, limit: maxItems);
+      return _stationItems(_sortedStationItems(stations));
+    }
+
+    if (parentMediaId.startsWith(mediaTagPrefix)) {
+      final tag = parentMediaId.substring(mediaTagPrefix.length);
+      final stations = await RadioBrowserApi.getByTag(tag, limit: maxItems);
+      return _stationItems(_sortedStationItems(stations));
+    }
+
     return const <MediaItem>[];
+  }
+
+  /// Suche in Android Auto (Tastatur oder Sprach Eingabe des Systems).
+  @override
+  Future<List<MediaItem>> search(
+    String query, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const <MediaItem>[];
+
+    // Android Auto kann den aktuellen Browse-Kontext in den Extras mitschicken.
+    final contextId = extras?.values.whereType<String>().firstWhere(
+      (value) =>
+          value.startsWith(mediaCountryPrefix) ||
+          value.startsWith(mediaTagPrefix) ||
+          value.startsWith(mediaStatePrefix),
+      orElse: () => '',
+    );
+    String? country;
+    String? tag;
+    String? state;
+    if (contextId != null && contextId.startsWith(mediaCountryPrefix)) {
+      country = contextId.substring(mediaCountryPrefix.length);
+    } else if (contextId != null && contextId.startsWith(mediaTagPrefix)) {
+      tag = contextId.substring(mediaTagPrefix.length);
+    } else if (contextId != null && contextId.startsWith(mediaStatePrefix)) {
+      state = contextId.substring(mediaStatePrefix.length);
+    }
+
+    final results = await RadioBrowserApi.searchStations(
+      trimmed,
+      country: country,
+      tag: tag,
+      state: state,
+      limit: 60,
+    );
+    return _stationItems(results);
   }
 
   @override

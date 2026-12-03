@@ -234,10 +234,26 @@ Der `RadiomatAudioHandler` spiegelt den bestehenden `media_kit`-Player:
   oder Navi-Ansagen und wird danach automatisch fortgesetzt. Beim Trennen von
   Kopfhörern wird pausiert.
 - **Android-Auto-Bibliothek:** Der Browse-Tree hat auf der Root-Ebene die
-  Ordner **Favoriten** und **Eigene Sender**. Beim Öffnen erscheinen die
-  jeweiligen Sender als abspielbare Einträge mit Logo. Die Auswahl über
-  `playFromMediaId` startet den Stream direkt; die App-UI bleibt synchron,
-  weil beide auf denselben Player zugreifen.
+  Ordner **Favoriten** und **Senderliste**. Unter „Senderliste" liegen
+  **Sender nach Land** und **Sender nach Kategorie**. Ein
+  separater Ordner „Eigene Sender" existiert nicht mehr – eigene Sender liegen
+  ohnehin in den Favoriten. Länder und Kategorien kommen von
+  radio-browser.info. Länder werden vollständig über ihren ISO-Code in die
+  Systemsprache übersetzt (z. B. NL → Niederlande, GB → Vereinigtes Königreich,
+  TR → Türkei), Kategorien über ein Tag-Mapping (western-europe → Westeuropa).
+  Beim Öffnen erscheinen die Sender als abspielbare Einträge mit Logo – ohne
+  „Radiomat"-Zusatz. Länder werden zusätzlich mit echten Flaggenbildern aus `assets/flags/` dargestellt (ohne Laufzeit-Rendering).
+- **Sortierung:** Android Auto bietet keine Sortier-Option für Medien-Apps.
+  Länder bleiben nach Senderanzahl sortiert, Kategorien sind alphabetisch
+  (A–Z) und Sender innerhalb von Kategorien/Ländern nach Popularität
+  (Votes). Ein geöffnetes Land zeigt zuerst „Alle Sender" und darunter die
+  Bundesländer bzw. Staaten des Landes; deren Senderliste ist ebenfalls nach
+  Popularität sortiert.
+- **Suche:** Das Suchfeld von Android Auto (Tastatur/Sprache) durchsucht Sender.
+  In einem geöffneten Land oder einer Kategorie wird die Suche auf diesen
+  Bereich eingeschränkt, sofern Android Auto den Browse-Kontext mitschickt.
+  Die Auswahl über `playFromMediaId` startet den Stream direkt; die App-UI
+  bleibt synchron, weil beide auf denselben Player zugreifen.
 
 ### Native Android-Konfiguration
 

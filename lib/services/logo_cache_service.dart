@@ -67,6 +67,29 @@ class LogoCacheService extends ChangeNotifier {
     return Uri.file(file.path);
   }
 
+  /// Kopiert eine mitgelieferte Flagge in den Cache und liefert eine
+  /// `content://`-URI dafür. Kein Rendering zur Laufzeit – das hatte den
+  /// App-Start blockiert.
+  Future<Uri?> flagUri(String isoCode) async {
+    if (isoCode.trim().length != 2) return null;
+    try {
+      final file = await _artFile('flag3_${isoCode.toLowerCase()}');
+      if (!await file.exists()) {
+        final data = await rootBundle.load(
+          'assets/flags/${isoCode.toLowerCase()}.png',
+        );
+        await file.writeAsBytes(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          flush: true,
+        );
+      }
+      return _uriForFile(file);
+    } catch (e) {
+      debugPrint('Länderflagge nicht verfügbar: $e');
+      return null;
+    }
+  }
+
   /// Letztes Fallback, damit niemals ein Sender ohne Icon bleibt.
   Future<Uri?> fallbackArtUri() async {
     try {
