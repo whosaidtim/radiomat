@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+    Id="*"
+    Name="Radiomat"
+    Language="1033"
+    Version="$(var.Version)"
+    Manufacturer="whosaidtim"
+    UpgradeCode="C7A9F31D-4E52-4B6A-8D90-1A2B3C4D5E6F">
+
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" />
+    <MajorUpgrade DowngradeErrorMessage="Eine neuere Version von Radiomat ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="app_icon.ico" SourceFile="runner\resources\app_icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="app_icon.ico" />
+
+    <Feature Id="ProductFeature" Title="Radiomat" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="ApplicationShortcut" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLFOLDER" Name="Radiomat" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="Radiomat" />
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="ApplicationProgramsFolder">
+      <Component Id="ApplicationShortcut" Guid="*">
+        <Shortcut
+          Id="ApplicationStartMenuShortcut"
+          Name="Radiomat"
+          Description="Webradio im Fahrzeug-Cockpit-Stil"
+          Target="[INSTALLFOLDER]radiomat.exe"
+          WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall" />
+        <RegistryValue
+          Root="HKCU"
+          Key="Software\whosaidtim\Radiomat"
+          Name="installed"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Product>
+</Wix>

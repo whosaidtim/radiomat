@@ -29,12 +29,12 @@ radiomat/
 │   ├── app-icon-foreground.png         # Adaptive-Icon-Vordergrund (Radio ohne Schriftzug, 66%-Safe-Zone)
 │   └── app-icon-monochrome.png         # Monochrome Silhouette für Android-12-Themen
 ├── .github/
-│   └── workflows/release.yml            # Tag-Workflow (v*): Tests, signierte APK, Linux-Tarball, Windows-ZIP, GitHub Release
+│   └── workflows/release.yml            # Tag-Workflow (v*): Tests, signierte APK, Linux AppImage+DEB, Windows EXE+MSI, GitHub Release
 ├── analysis_options.yaml               # Linter-Konfiguration (flutter_lints)
 ├── pubspec.yaml                        # Abhängigkeiten (provider, http, media_kit, shared_preferences, file_picker, country_flags, path_provider, etc.)
 ├── android/                            # Android-Plattformkonfiguration (inkl. INTERNET-Permission, key.properties und proguard-rules.pro)
-├── linux/                              # Linux-Desktop-Konfiguration
-├── windows/                            # Windows-Desktop-Konfiguration
+├── linux/                              # Linux-Desktop-Konfiguration (radiomat.desktop für AppImage/DEB)
+├── windows/                            # Windows-Desktop-Konfiguration (radiomat_setup.iss, Product.wxs für EXE/MSI)
 └── lib/
     ├── main.dart                       # App-Einstiegspunkt, MediaKit.ensureInitialized(), MultiProvider
     ├── models/
@@ -303,5 +303,5 @@ Es gibt **keine globale, kostenlose und vollständige Radio-Logo-Datenbank**. Ra
 
 - **Android-Release-Signing**: Der Release-Keystore liegt außerhalb des Repositories unter `~/radiomat-release.jks` (Alias `radiomat`, JKS-Format, damit das separate Key-Passwort gilt). `android/app/build.gradle.kts` liest die Signing-Werte aus `android/key.properties` (lokal) oder – mit Vorrang – aus den Umgebungsvariablen `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Ohne Keystore bleibt der Build **unsigned**, statt stillschweigend mit Debug-Keys zu signieren. `*.jks`, `*.keystore` und `android/key.properties` sind in `.gitignore` eingetragen und werden nie eingecheckt.
 - **R8**: `android/app/proguard-rules.pro` behält `com.ryanheise.audioservice.**`, `com.alexmercerind.**` (media_kit) und die App-Klassen; `minifyEnabled`/`shrinkResources` sind für Release aktiv.
-- **GitHub Actions** (`.github/workflows/release.yml`): Trigger ist ein Push des Tags `v*` (z. B. `v1.0.1`). Zuerst läuft `flutter test`; danach bauen drei parallele Jobs Android (`flutter build apk --release`, signiert, umbenannt in `radiomat-<tag>-android.apk`), Linux (`libmpv-dev`, `mpv`, GTK/clang/cmake/ninja/pkg-config; `radiomat-<tag>-linux-x64.tar.gz`) und Windows (`radiomat-<tag>-windows-x64.zip`). `softprops/action-gh-release` hängt alle drei Artefakte mit generierten Release-Notes an das GitHub Release.
+- **GitHub Actions** (`.github/workflows/release.yml`): Trigger ist ein Push des Tags `v*` (z. B. `v1.0.1`). Zuerst läuft `flutter test`; danach bauen drei parallele Jobs: Android (signierte `radiomat-<tag>-android.apk`), Linux (AppImage mit `linuxdeploy`/`appimagetool` und `.deb` via `dpkg-deb`, Desktop-Datei `linux/radiomat.desktop`, `radiomat-<tag>-linux-x64.AppImage` / `.deb`) sowie Windows (Inno-Setup-`.exe` und WiX-`.msi` aus `windows/radiomat_setup.iss` / `windows/Product.wxs`, `radiomat-<tag>-windows-x64.exe` / `.msi`). `softprops/action-gh-release` hängt alle fünf Artefakte mit generierten Release-Notes an das GitHub Release.
 - **Repository-Secrets** (einmalig in den GitHub-Repository-Einstellungen): `ANDROID_KEYSTORE_BASE64` (Base64 der JKS-Datei), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.

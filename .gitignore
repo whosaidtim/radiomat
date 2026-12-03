@@ -29,3 +29,9 @@ Thumbs.db
 *.jks
 *.keystore
 android/key.properties
+
+# Generierte Release-Pakete
+AppDir/
+radiomat-deb/
+windows/AppFiles.wxs
+windows/wix-build/

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Radiomat
+GenericName=Webradio
+Comment=Webradio im Fahrzeug-Cockpit-Stil
+Exec=radiomat
+Icon=de.whosaidtim.radiomat
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=radio;webradio;stream;
+StartupNotify=true
+StartupWMClass=de.whosaidtim.radiomat

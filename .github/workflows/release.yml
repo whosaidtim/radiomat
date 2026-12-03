@@ -62,7 +62,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux Tarball
+    name: Linux AppImage & DEB
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -73,38 +73,93 @@ jobs:
           sudo apt-get install -y \
             clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libsecret-1-dev \
-            libmpv-dev mpv
+            libmpv-dev mpv desktop-file-utils
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
       - run: flutter pub get
       - run: flutter build linux --release
-      - name: Bundle verpacken
-        run: tar -czf "radiomat-${{ github.ref_name }}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
+      - name: AppImage bauen
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          wget -q -O /tmp/linuxdeploy.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q -O /tmp/appimagetool.AppImage \
+            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/linuxdeploy.AppImage /tmp/appimagetool.AppImage
+          mkdir -p AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/512x512/apps
+          cp -a build/linux/x64/release/bundle/. AppDir/usr/bin/
+          cp linux/radiomat.desktop AppDir/usr/share/applications/de.whosaidtim.radiomat.desktop
+          cp linux/radiomat-512.png AppDir/usr/share/icons/hicolor/512x512/apps/de.whosaidtim.radiomat.png
+          /tmp/linuxdeploy.AppImage --appdir AppDir \
+            --executable build/linux/x64/release/bundle/radiomat \
+            --desktop-file linux/radiomat.desktop \
+            --icon-file linux/radiomat-512.png
+          /tmp/appimagetool.AppImage AppDir "radiomat-${{ github.ref_name }}-linux-x64.AppImage"
+      - name: DEB-Paket bauen
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG=radiomat-deb
+          mkdir -p "$PKG/DEBIAN" "$PKG/opt/radiomat" "$PKG/usr/bin" \
+            "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/512x512/apps"
+          cp -a build/linux/x64/release/bundle/. "$PKG/opt/radiomat/"
+          ln -s /opt/radiomat/radiomat "$PKG/usr/bin/radiomat"
+          cp linux/radiomat.desktop "$PKG/usr/share/applications/"
+          cp linux/radiomat-512.png "$PKG/usr/share/icons/hicolor/512x512/apps/de.whosaidtim.radiomat.png"
+          cat > "$PKG/DEBIAN/control" <<EOF
+          Package: radiomat
+          Version: $VERSION
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Maintainer: whosaidtim
+          Description: Radiomat - Webradio im Fahrzeug-Cockpit-Stil
+          EOF
+          dpkg-deb --build --root-owner-group "$PKG" "radiomat-${{ github.ref_name }}-linux-x64.deb"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: radiomat-*-linux-x64.tar.gz
+          path: |
+            radiomat-*-linux-x64.AppImage
+            radiomat-*-linux-x64.deb
           if-no-files-found: error
 
   windows:
-    name: Windows ZIP
+    name: Windows EXE & MSI
     needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Installer-Werkzeuge installieren
+        shell: pwsh
+        run: choco install innosetup wixtoolset --no-progress -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
       - run: flutter pub get
       - run: flutter build windows --release
-      - name: Release-Ordner verpacken
+      - name: EXE-Installer bauen (Inno Setup)
         shell: pwsh
-        run: Compress-Archive -Path 'build\windows\x64\runner\Release\*' -DestinationPath "radiomat-${{ github.ref_name }}-windows-x64.zip"
+        run: |
+          iscc /DAppVersion="${{ github.ref_name }}" windows\radiomat_setup.iss
+          Copy-Item "build\installer\radiomat-setup.exe" "radiomat-${{ github.ref_name }}-windows-x64.exe"
+      - name: MSI bauen (WiX)
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $wixBin = (Get-ChildItem "${env:ProgramFiles(x86)}", "$env:ProgramFiles" -Filter candle.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).Directory.FullName
+          $env:PATH = "$wixBin;$env:PATH"
+          heat.exe dir "build\windows\x64\runner\Release" -cg AppFiles -gg -scom -sreg -sfrag -srd -dr INSTALLFOLDER -var var.SourceDir -out windows\AppFiles.wxs
+          New-Item -ItemType Directory -Force windows\wix-build | Out-Null
+          candle.exe -dVersion=$version -dSourceDir="build\windows\x64\runner\Release" windows\Product.wxs windows\AppFiles.wxs -out windows\wix-build\
+          light.exe -b "build\windows\x64\runner\Release" windows\wix-build\Product.wixobj windows\wix-build\AppFiles.wixobj -o "radiomat-${{ github.ref_name }}-windows-x64.msi"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: radiomat-*-windows-x64.zip
+          path: |
+            radiomat-*-windows-x64.exe
+            radiomat-*-windows-x64.msi
           if-no-files-found: error
 
   release:
@@ -121,5 +176,7 @@ jobs:
           generate_release_notes: true
           files: |
             artifacts/radiomat-*-android.apk
-            artifacts/radiomat-*-linux-x64.tar.gz
-            artifacts/radiomat-*-windows-x64.zip
+            artifacts/radiomat-*-linux-x64.AppImage
+            artifacts/radiomat-*-linux-x64.deb
+            artifacts/radiomat-*-windows-x64.exe
+            artifacts/radiomat-*-windows-x64.msi
