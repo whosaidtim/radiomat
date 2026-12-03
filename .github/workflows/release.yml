@@ -16,9 +16,17 @@ jobs:
       - uses: actions/checkout@v5
       # media_kit_libs_linux lädt bei jedem Test-Import libmpv dynamisch.
       - name: System-Dependencies für media_kit installieren
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libmpv-dev mpv
+          # media_kit_libs_linux braucht nur die Bibliothek, nicht mpv samt
+          # Desktop-Codecs. Ein hängender Spiegel darf den Job nicht blockieren.
+          for attempt in 1 2 3; do
+            if timeout 180s sudo apt-get update; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 5
+          done
+          sudo apt-get install -y --no-install-recommends libmpv-dev mpv
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -68,9 +76,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: System-Dependencies installieren
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          for attempt in 1 2 3; do
+            if timeout 180s sudo apt-get update; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 5
+          done
+          sudo apt-get install -y --no-install-recommends \
             clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libsecret-1-dev \
             libmpv-dev mpv desktop-file-utils
