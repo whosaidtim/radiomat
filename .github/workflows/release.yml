@@ -166,7 +166,7 @@ jobs:
           $env:PATH = "$wixBin;$env:PATH"
           heat.exe dir "build\windows\x64\runner\Release" -cg AppFiles -gg -scom -sreg -sfrag -srd -dr INSTALLFOLDER -var var.SourceDir -out windows\AppFiles.wxs
           New-Item -ItemType Directory -Force windows\wix-build | Out-Null
-          candle.exe -dVersion=$version -dSourceDir="build\windows\x64\runner\Release" windows\Product.wxs windows\AppFiles.wxs -out windows\wix-build\
+          candle.exe "-dVersion=$version" "-dSourceDir=build\windows\x64\runner\Release" windows\Product.wxs windows\AppFiles.wxs -out "windows\wix-build\"
           light.exe -b "build\windows\x64\runner\Release" windows\wix-build\Product.wixobj windows\wix-build\AppFiles.wixobj -o "radiomat-${{ github.ref_name }}-windows-x64.msi"
       - uses: actions/upload-artifact@v4
         with:
