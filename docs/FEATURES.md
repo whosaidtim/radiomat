@@ -213,7 +213,24 @@ Der `RadiomatAudioHandler` spiegelt den bestehenden `media_kit`-Player:
   wechselt auf „nicht spielend"; ein Tipp auf Play startet exakt diesen Sender
   erneut. Es gibt kein kurzes Verschwinden und keinen Rückfall auf
   „Radiomat/Webradio".
-- **Audio-Fokus:** Über `audio_session` pausiert die Wiedergabe bei Anrufen
+- **Audio-Qualität:** Für Android werden explizit Audio-Attribute für
+  Musik/Media gesetzt (`contentType: music`, `usage: media`). Ohne diese
+  Einstellung kann Android den Stream wie einen Sprachkanal behandeln
+  (Telefonie-Qualität).
+- **Lade-Reihenfolge:** Bevor Android Auto die Bibliothek abfragt oder ein
+  Sender angeklickt wird, wartet der Handler auf das Laden von Favoriten,
+  eigenen Sendern und Logos. Dadurch funktioniert die Wiedergabe auch beim
+  Start über Android Auto ohne geöffnete App.
+- **Unterbrechungen:** Nach Audio-Fokus-Verlust wird der bereits geladene
+  Stream über `resume()` fortgesetzt, nicht neu geöffnet. Ducking führt zu
+  einer echten Pause mit anschließender Fortsetzung, damit der Ton nicht
+  dauerhaft leise bleibt.
+- **Audio-Fokus:** `media_kit` fordert selbst keinen Audio-Fokus an. Der
+  Audio-Handler ruft deshalb beim Start `AudioSession.setActive(true)` und beim
+  Stopp `setActive(false)` auf. Nur so übernimmt Android Auto den Radiomat-Stream
+  statt beim zuletzt fokussierten Player (z. B. Spotify) zu bleiben. Bei Anrufen
+  und Navi-Ansagen wird pausiert und danach fortgesetzt.
+- **Audio-Fokus-Details:** Über `audio_session` pausiert die Wiedergabe bei Anrufen
   oder Navi-Ansagen und wird danach automatisch fortgesetzt. Beim Trennen von
   Kopfhörern wird pausiert.
 - **Android-Auto-Bibliothek:** Der Browse-Tree hat auf der Root-Ebene die
@@ -234,6 +251,15 @@ Der `RadiomatAudioHandler` spiegelt den bestehenden `media_kit`-Player:
 
 Die Initialisierung erfolgt in `main.dart` über `AudioService.init` mit dem
 Benachrichtigungskanal `de.whosaidtim.radiomat.channel.audio`.
+
+Hinweis: Die Anordnung der drei Buttons im Android-Auto-Miniplayer ist vom
+System vorgegeben (Play/Pause links, Prev/Next rechts) und kann von einer
+Medien-App nicht geändert werden.
+
+Android Auto rendert seine Oberfläche selbst und erlaubt Drittanbieter-
+Medien-Apps keine eigenen Themes oder Cockpit-Layouts. Die Auswahl des
+Radiomat-Themes bleibt in der App erhalten; die Android-Auto-Oberfläche nutzt
+die vom System vorgegebene, fahrersichere Darstellung.
 
 ---
 
@@ -268,6 +294,11 @@ dieser Reihenfolge:
 4. Übliche Pfade (`/favicon.ico`, `/favicon.png`, `/apple-touch-icon.png`, …)
 5. `icy-logo` und `icy-url` aus dem Stream-Header
 6. Wikimedia Commons (nur in der manuellen Online-Logosuche)
+
+Für die Systemoberflächen gilt immer: eigenes Logo → Favicon → App-Icon als
+letztes Fallback. Unter Android werden Logo-Dateien über einen eigenen
+`ContentProvider` als `content://`-URI bereitgestellt, weil Android Auto keine
+app-privaten `file://`-Dateien öffnen kann.
 
 Weitere Details:
 

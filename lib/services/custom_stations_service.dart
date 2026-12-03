@@ -24,9 +24,14 @@ class CustomStationsService extends ChangeNotifier {
   /// Alle gespeicherten Sender-Überschreibungen (für Export/Backup).
   List<RadioStation> get overrides => List.unmodifiable(_overrides.values);
 
+  Future<void>? _loadFuture;
+
   CustomStationsService() {
-    _load();
+    _loadFuture = _load();
   }
+
+  /// Wartet, bis eigene Sender und Überschreibungen geladen sind.
+  Future<void> ensureLoaded() => _loadFuture ?? Future.value();
 
   Future<void> addStation(RadioStation station) async {
     final custom = station.copyWith(isCustom: true);

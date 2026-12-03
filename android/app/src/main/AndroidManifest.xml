@@ -55,6 +55,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Senderlogos für Android Auto lesbar machen (content:// statt
+             App-privater file://-URIs). -->
+        <provider
+            android:name=".LogoContentProvider"
+            android:authorities="${applicationId}.logoprovider"
+            android:exported="true"
+            android:grantUriPermissions="true"/>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2"/>

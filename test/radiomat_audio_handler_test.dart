@@ -21,6 +21,7 @@ class _FakePlayer extends RadioPlayerService {
   String? _artist;
   String? _track;
   String? _error;
+  int resumeCalls = 0;
 
   @override
   RadioStation? get currentStation => _current;
@@ -59,6 +60,13 @@ class _FakePlayer extends RadioPlayerService {
   @override
   Future<void> togglePlayPause() async {
     _playing = !_playing;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> resume() async {
+    resumeCalls++;
+    _playing = true;
     notifyListeners();
   }
 
@@ -144,19 +152,22 @@ void main() {
     },
   );
 
-  test('Android-Anzeige hat drei Zeilen mit dem Sendernamen oben', () async {
-    await settings.setMainLine(PlayerDisplayField.artist);
-    await settings.setSubLine1(PlayerDisplayField.title);
-    await settings.setSubLine2(PlayerDisplayField.none);
-    await player.playStation(a);
-    player.setMetadata(artist: 'Clean Bandit', track: 'Solo');
-    await settle();
+  test(
+    'Miniplayer zeigt Titel und Interpret in der Setup-Reihenfolge',
+    () async {
+      await settings.setMainLine(PlayerDisplayField.artist);
+      await settings.setSubLine1(PlayerDisplayField.title);
+      await settings.setSubLine2(PlayerDisplayField.none);
+      await player.playStation(a);
+      player.setMetadata(artist: 'Clean Bandit', track: 'Solo');
+      await settle();
 
-    final item = handler.mediaItem.value!;
-    expect(item.displayTitle, 'N-JOY');
-    expect(item.displaySubtitle, 'Clean Bandit');
-    expect(item.displayDescription, 'Solo');
-  });
+      final item = handler.mediaItem.value!;
+      expect(item.displayTitle, 'Clean Bandit');
+      expect(item.displaySubtitle, 'Solo');
+      expect(item.displayDescription, 'N-JOY');
+    },
+  );
 
   test('ohne ICY-Daten fällt der Titel auf den Sendernamen zurück', () async {
     await player.playStation(b);
@@ -226,6 +237,22 @@ void main() {
     },
   );
 
+  test(
+    'Play bei aktivem, pausiertem Sender nimmt denselben Stream wieder auf',
+    () async {
+      await player.playStation(a);
+      player.setMetadata(
+        artist: 'Alle Farben',
+        track: 'Fading',
+        playing: false,
+      );
+      await handler.play();
+      expect(player.resumeCalls, 1);
+      expect(player.currentStation, a);
+      expect(player.played, hasLength(1)); // kein erneutes Öffnen des Streams
+    },
+  );
+
   test('skipToNext und skipToPrevious blättern durch die Favoriten', () async {
     await player.playStation(a);
     await handler.skipToNext();
@@ -271,6 +298,23 @@ void main() {
     expect(customs.single.title, 'Mein Radio');
   });
 
+  test('Jeder Sender im Browse-Tree hat ein Artwork', () async {
+    final favs = await handler.getChildren(mediaRootFavorites);
+    expect(favs, hasLength(3));
+    expect(favs.every((item) => item.artUri != null), isTrue);
+
+    await customStations.addStation(
+      const RadioStation(
+        stationUuid: 'x',
+        name: 'Mein Radio',
+        urlResolved: 'u',
+        customLogoBase64: 'aGVsbG8=', // "hello"
+      ),
+    );
+    final customs = await handler.getChildren(mediaRootCustom);
+    expect(customs.single.artUri, isNotNull);
+  });
+
   test('playFromMediaId startet den passenden Sender direkt', () async {
     await handler.playFromMediaId('$mediaStationPrefix${c.stationUuid}');
     expect(player.currentStation, c);
@@ -280,15 +324,15 @@ void main() {
   test('Stopp behält den letzten Sender als Last State', () async {
     await player.playStation(a);
     await settle();
-    final before = handler.mediaItem.value;
     await handler.stop();
     await settle();
 
     expect(player.currentStation, isNull);
     // Die Benachrichtigung zeigt weiter den Sender, nicht Radiomat/Webradio.
-    expect(handler.mediaItem.value, same(before));
     expect(handler.mediaItem.value!.id, '${mediaStationPrefix}a');
+    // Ohne laufenden Sender steht nur noch der Sendername oben.
     expect(handler.mediaItem.value!.displayTitle, 'N-JOY');
+    expect(handler.mediaItem.value!.displaySubtitle, '');
     expect(
       handler.playbackState.value.processingState,
       AudioProcessingState.ready,

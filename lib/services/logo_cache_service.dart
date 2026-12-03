@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Persistiert aufgelöste Senderlogos als Base64, damit sie ohne erneuten
@@ -38,15 +39,15 @@ class LogoCacheService extends ChangeNotifier {
         ? base64Override
         : logoFor(stationUuid);
     if (encoded == null || encoded.isEmpty) return null;
-    final file = await _artFile(stationUuid);
-    if (_written[stationUuid] == encoded && await file.exists()) {
-      return Uri.file(file.path);
-    }
     try {
+      final file = await _artFile(stationUuid);
+      if (_written[stationUuid] == encoded && await file.exists()) {
+        return _uriForFile(file);
+      }
       final bytes = base64Decode(encoded);
       await file.writeAsBytes(bytes, flush: true);
       _written[stationUuid] = encoded;
-      return Uri.file(file.path);
+      return _uriForFile(file);
     } catch (e) {
       debugPrint('Logo-Datei-Fehler: $e');
       return null;
@@ -55,6 +56,41 @@ class LogoCacheService extends ChangeNotifier {
 
   /// Bereits geschriebene Logo-Dateien (Base64 → nur einmal pro Änderung).
   final Map<String, String> _written = {};
+
+  /// Android Auto kann keine `file://`-URIs aus dem App-Speicher lesen.
+  /// Dort liefern wir eine `content://`-URI über einen eigenen Provider.
+  Uri _uriForFile(File file) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final name = file.path.split(Platform.pathSeparator).last;
+      return Uri.parse('content://de.whosaidtim.radiomat.logoprovider/$name');
+    }
+    return Uri.file(file.path);
+  }
+
+  /// Letztes Fallback, damit niemals ein Sender ohne Icon bleibt.
+  Future<Uri?> fallbackArtUri() async {
+    try {
+      final file = await _artFile('fallback');
+      if (!await file.exists()) {
+        final data = await rootBundle.load('assets/app-icon.png');
+        await file.writeAsBytes(
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          flush: true,
+        );
+      }
+      return _uriForFile(file);
+    } catch (e) {
+      debugPrint('Fallback-Icon-Fehler: $e');
+      // Letzte Eskalationsstufe: ein 1x1-PNG als data:-URI. Klein genug,
+      // um weder D-Bus noch den Cache zu belasten.
+      return Uri.dataFromBytes(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/wFf4nUAAAAASUVORK5CYII=',
+        ),
+        mimeType: 'image/png',
+      );
+    }
+  }
 
   Future<File> _artFile(String stationUuid) async {
     final base = await getApplicationSupportDirectory();

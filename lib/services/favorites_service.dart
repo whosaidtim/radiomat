@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/favorite_slot.dart';
 import '../models/favorites_page.dart';
 import '../models/radio_station.dart';
@@ -19,9 +21,15 @@ class FavoritesService extends ChangeNotifier {
   int get pageCount => _pages.length;
   FavoritesPage get currentPage => _pages[_currentPageIndex];
 
+  Future<void>? _initFuture;
+
   FavoritesService() {
-    _init();
+    _initFuture = _init();
   }
+
+  /// Wartet, bis die gespeicherten Favoriten geladen sind (u. a. für
+  /// Android Auto, das die Bibliothek auch ohne sichtbare UI abfragt).
+  Future<void> ensureLoaded() => _initFuture ?? Future.value();
 
   Future<void> _init() async {
     await _load();
@@ -40,7 +48,11 @@ class FavoritesService extends ChangeNotifier {
   }
 
   /// Speichert einen Sender auf einem bestimmten Slot.
-  Future<void> setFavorite(int pageIndex, int slotIndex, RadioStation station) async {
+  Future<void> setFavorite(
+    int pageIndex,
+    int slotIndex,
+    RadioStation station,
+  ) async {
     if (pageIndex < 0 || pageIndex >= _pages.length) return;
     if (slotIndex < 0 || slotIndex >= FavoritesPage.slotsPerPage) return;
 

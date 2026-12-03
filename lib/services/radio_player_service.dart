@@ -209,6 +209,13 @@ class RadioPlayerService extends ChangeNotifier {
   }
 
   /// Pausiert oder setzt die Wiedergabe fort.
+  /// Nimmt die Wiedergabe eines bereits geladenen Senders wieder auf, ohne
+  /// den Stream neu zu öffnen (z. B. nach Audio-Fokus-Unterbrechungen).
+  Future<void> resume() async {
+    if (_disposed || _currentStation == null || _isPlaying) return;
+    await _player.play();
+  }
+
   Future<void> togglePlayPause() async {
     if (_currentStation == null) return;
     if (_isPlaying) {

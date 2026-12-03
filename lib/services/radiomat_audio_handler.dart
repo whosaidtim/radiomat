@@ -45,7 +45,7 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     _configureAudioSession();
     _publishState();
     unawaited(_publishMediaItem());
-    _publishQueue();
+    unawaited(_publishQueue());
   }
 
   final RadioPlayerService player;
@@ -56,9 +56,15 @@ class RadiomatAudioHandler extends BaseAudioHandler {
 
   bool _disposed = false;
 
+  /// `media_kit` fordert selbst keinen Android-Audio-Fokus an. Ohne aktive
+  /// AudioSession bleibt Android Auto beim zuletzt fokussierten Player (z. B.
+  /// Spotify), obwohl unser Stream läuft.
+  AudioSession? _session;
+
   /// Verhindert, dass ein späteres asynchrones Artwork-Update ein
   /// zwischenzeitlich neueres Metadaten-Update überschreibt.
   int _metadataGeneration = 0;
+  int _queueGeneration = 0;
   String? _lastMediaSignature;
 
   /// Letztes vollständiges MediaItem. Bleibt nach dem Stoppen erhalten, damit
@@ -83,14 +89,22 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     try {
       final session = await AudioSession.instance;
       if (_disposed) return;
+      _session = session;
       await session.configure(
         const AudioSessionConfiguration(
           avAudioSessionCategory: AVAudioSessionCategory.playback,
           avAudioSessionCategoryOptions:
               AVAudioSessionCategoryOptions.allowBluetooth,
           avAudioSessionMode: AVAudioSessionMode.defaultMode,
+          // Musikstream mit voller Bandbreite – nicht Sprachkanal/Telefonie.
+          androidAudioAttributes: AndroidAudioAttributes(
+            contentType: AndroidAudioContentType.music,
+            usage: AndroidAudioUsage.media,
+          ),
           androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
-          androidWillPauseWhenDucked: false,
+          // Nicht nur ducken: bei temporärem Fokusverlust wirklich pausieren
+          // und nach Rückgabe fortsetzen.
+          androidWillPauseWhenDucked: true,
         ),
       );
       session.interruptionEventStream.listen(_onInterruption);
@@ -129,7 +143,7 @@ class RadiomatAudioHandler extends BaseAudioHandler {
 
   void _onFavoritesChanged() {
     if (_disposed) return;
-    _publishQueue();
+    unawaited(_publishQueue());
   }
 
   void _onSettingsChanged() {
@@ -192,21 +206,27 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   /// Betriebssystem schicken – das hängt MPRIS/D-Bus und die App auf.
   Future<Uri?> _artUri(RadioStation station) async {
     final override = customStations.effectiveLogo(station);
-    final uri = await logoCache.fileUriFor(
-      station.stationUuid,
-      base64Override: override.isEmpty ? null : override,
-    );
-    return uri ?? _faviconUri(station);
+    Uri? uri;
+    try {
+      uri = await logoCache.fileUriFor(
+        station.stationUuid,
+        base64Override: override.isEmpty ? null : override,
+      );
+    } catch (e) {
+      debugPrint('Logo-Datei nicht verfügbar: $e');
+    }
+    // Nie ohne Icon: zuerst Favicon, dann das App-Icon als letztes Fallback.
+    return uri ?? _faviconUri(station) ?? await logoCache.fallbackArtUri();
   }
 
   /// MediaItem für die Warteschlange / den Browse-Tree.
-  MediaItem _mediaItemFor(RadioStation station) {
+  MediaItem _mediaItemFor(RadioStation station, {Uri? artUri}) {
     return MediaItem(
       id: '$mediaStationPrefix${station.stationUuid}',
       title: _effectiveName(station),
       album: _effectiveName(station),
       artist: _effectiveName(station),
-      artUri: _faviconUri(station),
+      artUri: artUri ?? _faviconUri(station),
       playable: true,
       isLive: true,
       extras: <String, dynamic>{
@@ -214,6 +234,16 @@ class RadiomatAudioHandler extends BaseAudioHandler {
         'url': station.urlResolved,
       },
     );
+  }
+
+  Future<MediaItem> _fullMediaItemFor(RadioStation station) async {
+    Uri? artUri;
+    try {
+      artUri = await _artUri(station);
+    } catch (e) {
+      debugPrint('Artwork nicht verfügbar: $e');
+    }
+    return _mediaItemFor(station, artUri: artUri);
   }
 
   Future<void> _publishMediaItem() async {
@@ -226,7 +256,19 @@ class RadiomatAudioHandler extends BaseAudioHandler {
       final last = _lastStationItem;
       if (last != null) {
         _lastMediaSignature = 'last:$generation';
-        mediaItem.add(last);
+        // Kein Sender aktiv: nur noch den Sendernamen zeigen.
+        final stationName = _recent.isNotEmpty
+            ? _effectiveName(_recent.first)
+            : (last.album ?? 'Radiomat');
+        mediaItem.add(
+          last.copyWith(
+            title: stationName,
+            artist: '',
+            displayTitle: stationName,
+            displaySubtitle: '',
+            displayDescription: '',
+          ),
+        );
       } else {
         _lastMediaSignature = 'idle';
         // Kein `null`: das MPRIS-Plugin erwartet ein MediaItem mit Metadaten.
@@ -265,26 +307,34 @@ class RadiomatAudioHandler extends BaseAudioHandler {
         '${station.stationUuid}|${cfg.mainLine.name}|${cfg.subLine1.name}|${cfg.subLine2.name}|$title|$displayArtist|$name';
     if (signature == _lastMediaSignature) return;
 
-    final artUri = await _artUri(station);
+    Uri? artUri;
+    try {
+      artUri = await _artUri(station);
+    } catch (e) {
+      debugPrint('Artwork nicht verfügbar: $e');
+    }
     if (generation != _metadataGeneration || _disposed) return;
     _lastMediaSignature = signature;
     final item = _mediaItemFor(station).copyWith(
       title: title,
       artist: displayArtist,
       artUri: artUri,
-      // Android nutzt drei getrennte Zeilen: Sendername ganz oben,
-      // darunter die konfigurierten Titel-/Interpret-Felder.
-      displayTitle: name,
-      displaySubtitle: title,
-      displayDescription: displayArtist,
+      // Miniplayer: Titel/Interpret in der im Setup gewählten Reihenfolge.
+      // Der Sendername steht nur im vollständigen Player als Album.
+      displayTitle: title,
+      displaySubtitle: displayArtist,
+      displayDescription: name,
     );
     _lastStationItem = item;
     mediaItem.add(item);
   }
 
-  void _publishQueue() {
+  Future<void> _publishQueue() async {
+    final generation = ++_queueGeneration;
     _orderedFavorites = _favoriteStations();
-    queue.add(_orderedFavorites.map(_mediaItemFor).toList());
+    final items = await Future.wait(_orderedFavorites.map(_fullMediaItemFor));
+    if (generation != _queueGeneration || _disposed) return;
+    queue.add(items);
   }
 
   void _publishState() {
@@ -346,8 +396,32 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   // System-Controls
   // ---------------------------------------------------------------------------
 
+  Future<void> _ensureLibraryLoaded() async {
+    await favorites.ensureLoaded();
+    await customStations.ensureLoaded();
+    await logoCache.ensureLoaded();
+  }
+
+  Future<void> _activateAudioSession() async {
+    try {
+      await _session?.setActive(true);
+    } catch (e) {
+      debugPrint('Audio-Session aktivieren fehlgeschlagen: $e');
+    }
+  }
+
+  Future<void> _deactivateAudioSession() async {
+    try {
+      await _session?.setActive(false);
+    } catch (e) {
+      debugPrint('Audio-Session deaktivieren fehlgeschlagen: $e');
+    }
+  }
+
   @override
   Future<void> play() async {
+    await _activateAudioSession();
+    await _ensureLibraryLoaded();
     final station = player.currentStation;
     if (station == null) {
       // Nach dem Stopp den zuletzt gehörten Sender erneut starten – genau wie
@@ -362,7 +436,7 @@ class RadiomatAudioHandler extends BaseAudioHandler {
       return;
     }
     if (!player.isPlaying && !player.isBuffering) {
-      await player.playStation(station);
+      await player.resume();
     }
   }
 
@@ -378,19 +452,19 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   }
 
   Future<void> _resumeAfterInterruption() async {
-    final station = player.currentStation;
-    if (station != null && !player.isPlaying) {
-      await player.playStation(station);
-    }
+    await player.resume();
   }
 
   @override
   Future<void> stop() async {
     _pausedByInterruption = false;
     await player.stop();
+    await _deactivateAudioSession();
   }
 
   Future<void> _skip(int direction) async {
+    await _activateAudioSession();
+    await _ensureLibraryLoaded();
     final items = _favoriteStations();
     if (items.isEmpty) return;
     final current = player.currentStation;
@@ -441,6 +515,8 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     String parentMediaId, [
     Map<String, dynamic>? options,
   ]) async {
+    // Android Auto fragt die Bibliothek ggf. bevor die App sichtbar ist.
+    await _ensureLibraryLoaded();
     if (parentMediaId == mediaRootTop) {
       return [
         MediaItem(
@@ -458,10 +534,10 @@ class RadiomatAudioHandler extends BaseAudioHandler {
       ];
     }
     if (parentMediaId == mediaRootFavorites) {
-      return _favoriteStations().map(_mediaItemFor).toList();
+      return Future.wait(_favoriteStations().map(_fullMediaItemFor));
     }
     if (parentMediaId == mediaRootCustom) {
-      return customStations.stations.map(_mediaItemFor).toList();
+      return Future.wait(customStations.stations.map(_fullMediaItemFor));
     }
     return const <MediaItem>[];
   }
@@ -470,7 +546,7 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   Future<MediaItem?> getMediaItem(String mediaId) async {
     if (!mediaId.startsWith(mediaStationPrefix)) return null;
     final station = _findStation(mediaId.substring(mediaStationPrefix.length));
-    return station == null ? null : _mediaItemFor(station);
+    return station == null ? null : _fullMediaItemFor(station);
   }
 
   void disposeHandler() {
