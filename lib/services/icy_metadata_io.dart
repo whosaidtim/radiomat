@@ -32,7 +32,7 @@ Stream<String> watchIcyStreamTitle(String streamUrl) {
 
       final request = await client!.getUrl(uri);
       request.headers.set('Icy-MetaData', '1');
-      request.headers.set('User-Agent', 'Radiomat/1.0.0 (Flutter)');
+      request.headers.set('User-Agent', 'Radiomat/1.1.0 (Flutter)');
       request.followRedirects = true;
 
       final response = await request.close();
