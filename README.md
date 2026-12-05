@@ -163,7 +163,8 @@ convert assets/app-icon.png -resize 512x512 \( +clone -alpha transparent -draw '
 bash linux/install_desktop_entry.sh
 ```
 
-Architektur, Schnittstellen und Fallstricke stehen in [`AGENTS.md`](AGENTS.md).
+Technische Hintergründe zur Umsetzung stehen in [`docs/TECHNIK.md`](docs/TECHNIK.md),
+die Architektur- und Stilregeln für Mitwirkende in [`AGENTS.md`](AGENTS.md).
 
 ---
 
