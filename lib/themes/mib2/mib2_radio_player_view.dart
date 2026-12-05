@@ -97,18 +97,21 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
           currentStation,
           player,
           customStations,
+          textCase: displayConfig.radioTextCase,
         );
         sub1Text = RadiomatPlayerActions.resolveField(
           displayConfig.subLine1,
           currentStation,
           player,
           customStations,
+          textCase: displayConfig.radioTextCase,
         );
         sub2Text = RadiomatPlayerActions.resolveField(
           displayConfig.subLine2,
           currentStation,
           player,
           customStations,
+          textCase: displayConfig.radioTextCase,
         );
       }
     } else {

@@ -8,6 +8,7 @@ import '../../models/radio_station.dart';
 import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/radio_player_service.dart';
+import '../../services/settings_service.dart';
 import '../../screens/player_bar.dart';
 import '../mib2/mib2_pagination_dots.dart';
 import '../player_actions.dart';
@@ -121,6 +122,7 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
     final favorites = context.watch<FavoritesService>();
     final player = context.watch<RadioPlayerService>();
     final customStations = context.watch<CustomStationsService>();
+    final settings = context.watch<SettingsService>();
     final pageCount = favorites.pages.length;
 
     final media = MediaQuery.of(context);
@@ -140,8 +142,9 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
         artistText = 'Stream nicht erreichbar';
         titleText = player.errorMessage!;
       } else {
-        artistText = player.artist ?? '';
-        titleText = player.track ?? '';
+        final textCase = settings.displayConfig.radioTextCase;
+        artistText = formatRadioText(player.artist ?? '', textCase);
+        titleText = formatRadioText(player.track ?? '', textCase);
       }
     } else {
       stationName = 'Kein Sender gewählt';

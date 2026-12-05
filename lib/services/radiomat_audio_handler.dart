@@ -195,9 +195,15 @@ class RadiomatAudioHandler extends BaseAudioHandler {
       case PlayerDisplayField.stationName:
         return customStations.effectiveName(station);
       case PlayerDisplayField.title:
-        return player.track?.trim() ?? '';
+        return formatRadioText(
+          player.track?.trim() ?? '',
+          settings.displayConfig.radioTextCase,
+        );
       case PlayerDisplayField.artist:
-        return player.artist?.trim() ?? '';
+        return formatRadioText(
+          player.artist?.trim() ?? '',
+          settings.displayConfig.radioTextCase,
+        );
       case PlayerDisplayField.country:
         return [
           station.country,

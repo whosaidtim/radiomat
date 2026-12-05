@@ -23,27 +23,75 @@ extension PlayerDisplayFieldLabel on PlayerDisplayField {
   }
 }
 
+/// Schreibweise für Radiotext (Titel und Interpret).
+enum RadioTextCase { original, upper, title }
+
+extension RadioTextCaseLabel on RadioTextCase {
+  String get label => switch (this) {
+    RadioTextCase.original => 'Original (unverändert)',
+    RadioTextCase.upper => 'Caps-Lock',
+    RadioTextCase.title => 'First-Letter-Capslock',
+  };
+}
+
+bool _isLetter(String char) => char.toUpperCase() != char.toLowerCase();
+
+String _capitalizeWords(String text) {
+  return text.splitMapJoin(
+    RegExp(r'\s+'),
+    onNonMatch: (word) {
+      if (word.isEmpty) return word;
+      var index = 0;
+      // Erstes Wortzeichen nach evtl. Satzzeichen groß schreiben.
+      while (index < word.length && !_isLetter(word[index])) {
+        index++;
+      }
+      if (index >= word.length) return word;
+      return '${word.substring(0, index)}'
+          '${word[index].toUpperCase()}'
+          '${word.substring(index + 1)}';
+    },
+  );
+}
+
+/// Wendet die im Setup gewählte Schreibweise auf Titel/Interpret an.
+/// `original` lässt den Text vollständig unverändert.
+String formatRadioText(String text, RadioTextCase mode) {
+  switch (mode) {
+    case RadioTextCase.original:
+      return text;
+    case RadioTextCase.upper:
+      return text.toUpperCase();
+    case RadioTextCase.title:
+      return _capitalizeWords(text);
+  }
+}
+
 /// Konfiguration der drei Anzeige-Zeilen im oberen Bereich des Players.
 class PlayerDisplayConfig {
   final PlayerDisplayField mainLine;
   final PlayerDisplayField subLine1;
   final PlayerDisplayField subLine2;
+  final RadioTextCase radioTextCase;
 
   const PlayerDisplayConfig({
     this.mainLine = PlayerDisplayField.stationName,
     this.subLine1 = PlayerDisplayField.title,
     this.subLine2 = PlayerDisplayField.artist,
+    this.radioTextCase = RadioTextCase.original,
   });
 
   PlayerDisplayConfig copyWith({
     PlayerDisplayField? mainLine,
     PlayerDisplayField? subLine1,
     PlayerDisplayField? subLine2,
+    RadioTextCase? radioTextCase,
   }) {
     return PlayerDisplayConfig(
       mainLine: mainLine ?? this.mainLine,
       subLine1: subLine1 ?? this.subLine1,
       subLine2: subLine2 ?? this.subLine2,
+      radioTextCase: radioTextCase ?? this.radioTextCase,
     );
   }
 
@@ -51,6 +99,7 @@ class PlayerDisplayConfig {
     'mainLine': mainLine.name,
     'subLine1': subLine1.name,
     'subLine2': subLine2.name,
+    'radioTextCase': radioTextCase.name,
   };
 
   factory PlayerDisplayConfig.fromJson(Map<String, dynamic> json) {
@@ -67,6 +116,15 @@ class PlayerDisplayConfig {
         json['subLine2'] as String?,
         PlayerDisplayField.artist,
       ),
+      radioTextCase: _parseTextCase(json['radioTextCase'] as String?),
+    );
+  }
+
+  static RadioTextCase _parseTextCase(String? name) {
+    if (name == null) return RadioTextCase.original;
+    return RadioTextCase.values.firstWhere(
+      (e) => e.name == name,
+      orElse: () => RadioTextCase.original,
     );
   }
 
@@ -145,6 +203,13 @@ class SettingsService extends ChangeNotifier {
 
   Future<void> setSubLine2(PlayerDisplayField field) async {
     _displayConfig = _displayConfig.copyWith(subLine2: field);
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> setRadioTextCase(RadioTextCase mode) async {
+    if (_displayConfig.radioTextCase == mode) return;
+    _displayConfig = _displayConfig.copyWith(radioTextCase: mode);
     await _save();
     notifyListeners();
   }

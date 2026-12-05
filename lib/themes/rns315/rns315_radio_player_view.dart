@@ -147,18 +147,21 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
           currentStation,
           player,
           customStations,
+          textCase: displayConfig.radioTextCase,
         );
         sub1Text = RadiomatPlayerActions.resolveField(
           displayConfig.subLine1,
           currentStation,
           player,
           customStations,
+          textCase: displayConfig.radioTextCase,
         );
         sub2Text = RadiomatPlayerActions.resolveField(
           displayConfig.subLine2,
           currentStation,
           player,
           customStations,
+          textCase: displayConfig.radioTextCase,
         );
       }
     } else {

@@ -46,8 +46,8 @@ enum _SettingsPage {
 extension on _SettingsPage {
   String get title => switch (this) {
     _SettingsPage.colors => 'Farben',
-    _SettingsPage.theme => 'Theme',
-    _SettingsPage.display => 'Anzeigereihenfolge',
+    _SettingsPage.theme => 'Themes',
+    _SettingsPage.display => 'Aussehen',
     _SettingsPage.sleepTimer => 'Sleep-Timer',
     _SettingsPage.customStations => 'Eigene Sender',
     _SettingsPage.favorites => 'Favoriten-Seiten',
@@ -57,7 +57,7 @@ extension on _SettingsPage {
   String get subtitle => switch (this) {
     _SettingsPage.colors => 'Ambientebeleuchtung, Presets & Color-Picker',
     _SettingsPage.theme => 'Cockpit-Oberfläche auswählen',
-    _SettingsPage.display => 'Zeilen der Player-Anzeige',
+    _SettingsPage.display => 'Zeilen, Schreibweise & Player-Leiste',
     _SettingsPage.sleepTimer => 'Wiedergabe automatisch beenden',
     _SettingsPage.customStations => 'Anlegen, bearbeiten, löschen',
     _SettingsPage.favorites => 'Seitenanzahl & alle Favoriten löschen',
@@ -572,6 +572,17 @@ class _Mib2SettingsViewState extends State<Mib2SettingsView> {
           label: 'Unterzeile 2 (dezent)',
           value: cfg.subLine2,
           onChanged: settings.setSubLine2,
+        ),
+        const SizedBox(height: 24),
+        _SectionTitle('Radiotext', accentColor: ambient.colors.primary),
+        const SizedBox(height: 6),
+        const _Caption(
+          'Schreibweise für Titel und Interpret in allen Anzeigen.',
+        ),
+        const SizedBox(height: 12),
+        _RadioTextCaseTile(
+          value: cfg.radioTextCase,
+          onChanged: settings.setRadioTextCase,
         ),
         const SizedBox(height: 24),
         _SectionTitle('Player-Leiste', accentColor: ambient.colors.primary),
@@ -2148,6 +2159,90 @@ class _WheelColumn extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Auswahl der Schreibweise für Titel und Interpret.
+class _RadioTextCaseTile extends StatelessWidget {
+  final RadioTextCase value;
+  final ValueChanged<RadioTextCase> onChanged;
+
+  const _RadioTextCaseTile({
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _StaticSurface(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      child: SizedBox(
+        height: 40,
+        child: Row(
+          children: [
+            const Expanded(
+              flex: 5,
+              child: Text(
+                'Schreibweise',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _tileInk,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            Flexible(
+              flex: 4,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<RadioTextCase>(
+                  value: value,
+                  isDense: true,
+                  isExpanded: true,
+                  dropdownColor: const Color(0xFF303030),
+                  borderRadius: _tileRadius,
+                  icon: const Icon(
+                    Icons.arrow_drop_down_rounded,
+                    color: Colors.white54,
+                  ),
+                  style: const TextStyle(
+                    color: _tileInk,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  selectedItemBuilder: (context) => [
+                    for (final mode in RadioTextCase.values)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          mode.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  items: [
+                    for (final mode in RadioTextCase.values)
+                      DropdownMenuItem(
+                        value: mode,
+                        child: Text(
+                          mode.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (selected) {
+                    if (selected != null) onChanged(selected);
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

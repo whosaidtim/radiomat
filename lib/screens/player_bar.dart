@@ -35,7 +35,8 @@ const double _playerBarInset = 7;
         field != PlayerDisplayField.artist) {
       continue;
     }
-    final value = (field == PlayerDisplayField.title ? track : artist).trim();
+    final raw = (field == PlayerDisplayField.title ? track : artist).trim();
+    final value = formatRadioText(raw, config.radioTextCase);
     // Kein Land- oder Namens-Fallback, wenn ICY-Daten noch fehlen.
     if (value.isNotEmpty && !values.contains(value)) {
       values.add(value);

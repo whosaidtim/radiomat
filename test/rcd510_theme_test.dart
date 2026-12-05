@@ -9,6 +9,7 @@ import 'package:radiomat/services/ambient_provider.dart';
 import 'package:radiomat/services/custom_stations_service.dart';
 import 'package:radiomat/services/favorites_service.dart';
 import 'package:radiomat/services/radio_player_service.dart';
+import 'package:radiomat/services/settings_service.dart';
 import 'package:radiomat/themes/mib2/mib2_pagination_dots.dart';
 import 'package:radiomat/themes/rcd510/rcd510_favorites_grid.dart';
 import 'package:radiomat/themes/rcd510/rcd510_radio_player_view.dart';
@@ -89,6 +90,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => AmbientProvider()),
           ChangeNotifierProvider.value(value: favorites),
           ChangeNotifierProvider.value(value: customStations),
+          ChangeNotifierProvider(create: (_) => SettingsService()),
           ChangeNotifierProvider<RadioPlayerService>.value(value: activePlayer),
         ],
         child: const MaterialApp(home: Scaffold(body: Rcd510RadioPlayerView())),
@@ -334,6 +336,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => AmbientProvider()),
           ChangeNotifierProvider(create: (_) => FavoritesService()),
           ChangeNotifierProvider(create: (_) => CustomStationsService()),
+          ChangeNotifierProvider(create: (_) => SettingsService()),
           ChangeNotifierProvider<RadioPlayerService>(
             create: (_) => _PreviewPlayer(),
           ),
@@ -363,6 +366,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => AmbientProvider()),
           ChangeNotifierProvider(create: (_) => FavoritesService()),
           ChangeNotifierProvider(create: (_) => CustomStationsService()),
+          ChangeNotifierProvider(create: (_) => SettingsService()),
           ChangeNotifierProvider<RadioPlayerService>(
             create: (_) => _PreviewPlayer(
               currentStation: _nJoy,

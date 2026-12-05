@@ -95,8 +95,8 @@ void main() {
     await pumpSettings(tester, const Size(360, 640));
     expect(tester.takeException(), isNull);
     expect(find.text('Farben'), findsOneWidget);
-    expect(find.text('Theme'), findsOneWidget);
-    expect(find.text('Anzeigereihenfolge'), findsOneWidget);
+    expect(find.text('Themes'), findsOneWidget);
+    expect(find.text('Aussehen'), findsOneWidget);
     expect(find.text('Sleep-Timer'), findsOneWidget);
     expect(find.text('Eigene Sender'), findsOneWidget);
     expect(find.text('Favoriten-Seiten'), findsOneWidget);
@@ -111,7 +111,7 @@ void main() {
 
     // Erst das Antippen öffnet die eigentliche Seite.
     expect(find.text('Ambientebeleuchtung'), findsNothing);
-    await openCategory(tester, 'Theme');
+    await openCategory(tester, 'Themes');
     expect(find.text('Cockpit-Theme'), findsOneWidget);
     await backToCategories(tester);
 
@@ -119,7 +119,7 @@ void main() {
     expect(find.text('Ambientebeleuchtung'), findsOneWidget);
 
     await backToCategories(tester);
-    await openCategory(tester, 'Anzeigereihenfolge');
+    await openCategory(tester, 'Aussehen');
     expect(find.text('Player-Anzeige'), findsOneWidget);
 
     await backToCategories(tester);
@@ -209,7 +209,7 @@ void main() {
     expect(find.text('Exportieren'), findsOneWidget);
     await backToCategories(tester);
 
-    await openCategory(tester, 'Anzeigereihenfolge');
+    await openCategory(tester, 'Aussehen');
     expect(find.text('Player-Anzeige'), findsOneWidget);
     await backToCategories(tester);
 
@@ -217,7 +217,7 @@ void main() {
     expect(find.text('5 Minuten'), findsOneWidget);
     await backToCategories(tester);
 
-    await openCategory(tester, 'Theme');
+    await openCategory(tester, 'Themes');
     expect(find.text('Cockpit-Theme'), findsOneWidget);
     await backToCategories(tester);
 
@@ -245,7 +245,7 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester, const Size(1100, 900));
-    await tester.tap(find.text('Theme').first);
+    await tester.tap(find.text('Themes').first);
     await tester.pump(const Duration(milliseconds: 500));
 
     final images = find.byType(Image);
@@ -261,7 +261,7 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester, const Size(1440, 900));
-    await tester.tap(find.text('Theme').first);
+    await tester.tap(find.text('Themes').first);
     await tester.pump(const Duration(milliseconds: 500));
 
     final images = find.byType(Image);
@@ -277,7 +277,7 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester, const Size(360, 640));
-    await openCategory(tester, 'Theme');
+    await openCategory(tester, 'Themes');
 
     final images = find.byType(Image);
     expect(images, findsAtLeastNWidgets(2));
@@ -297,7 +297,7 @@ void main() {
     final settings = SettingsService();
     await pumpSettings(tester, const Size(360, 640), settings: settings);
 
-    await openCategory(tester, 'Theme');
+    await openCategory(tester, 'Themes');
     expect(find.text('Cockpit-Theme'), findsOneWidget);
     expect(find.text('Discover Media'), findsOneWidget);
     expect(find.text('RCD 315 / RNS 315'), findsOneWidget);
