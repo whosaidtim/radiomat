@@ -8,6 +8,7 @@ import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/radio_player_service.dart';
 import '../../services/settings_service.dart';
+import '../../screens/player_bar.dart';
 import '../player_actions.dart';
 import 'mib2_bottom_bar.dart';
 import 'mib2_favorites_grid.dart';
@@ -20,16 +21,16 @@ class Mib2RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenSettings;
   final bool bottomBarExpanded;
 
-  /// Platz für die appweite Player-Leiste über der Navigation, damit sie
-  /// keine Favoriten-Kacheln verdeckt.
-  final double reservedBottom;
+  /// Ob die schwebende Player-Leiste gerade sichtbar ist. Die Punkte gleiten
+  /// mit derselben Animation mit, ohne das Raster zu verändern.
+  final bool playerBarVisible;
 
   const Mib2RadioPlayerView({
     super.key,
     this.onOpenStationList,
     this.onOpenSettings,
     this.bottomBarExpanded = false,
-    this.reservedBottom = 0,
+    this.playerBarVisible = false,
   });
 
   @override
@@ -306,24 +307,34 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
           ),
         ),
 
-        // Pagination-Dots
+        // Pagination-Dots – dauerhaft über der schwebenden Player-Leiste.
+        // Die Reserve ist konstant, damit beim Start/Stopp nichts springt.
         Padding(
-          padding: EdgeInsets.only(bottom: (h * 0.012).clamp(6.0, 16.0)),
-          child: Mib2PaginationDots(
-            pageCount: pageCount,
-            currentPage: _currentPage,
-            onDotTap: (index) {
-              _pageController.animateToPage(
-                index,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeInOut,
-              );
-            },
+          padding: EdgeInsets.only(
+            bottom: (h * 0.012).clamp(6.0, 16.0) + playerBarClearance(media),
+          ),
+          // Der Transform bewegt nur die Punkte – das Raster bleibt fest.
+          child: AnimatedContainer(
+            duration: playerBarAnimationDuration,
+            curve: playerBarAnimationCurve,
+            transform: Matrix4.translationValues(
+              0,
+              widget.playerBarVisible ? 0 : playerBarClearance(media),
+              0,
+            ),
+            child: Mib2PaginationDots(
+              pageCount: pageCount,
+              currentPage: _currentPage,
+              onDotTap: (index) {
+                _pageController.animateToPage(
+                  index,
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeInOut,
+                );
+              },
+            ),
           ),
         ),
-
-        // Reservierter Platz für die Player-Leiste (über der Navigation).
-        if (widget.reservedBottom > 0) SizedBox(height: widget.reservedBottom),
 
         // Untere Navigationsleiste
         Mib2BottomBar(

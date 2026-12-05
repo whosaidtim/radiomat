@@ -50,8 +50,9 @@ const double _playerBarInset = 7;
   return (first: values.first, second: second);
 }
 
-/// Höhe der Player-Leiste. Wird auch vom HomeScreen genutzt, um den Views
-/// genau so viel Platz wegzunehmen, dass die Leiste nichts überdeckt.
+/// Höhe der Player-Leiste. Der HomeScreen nutzt sie nur für die
+/// Overlay-Positionierung über der Navigation; das Layout der Views ändert
+/// sich beim Ein-/Ausblenden der Leiste nicht.
 double playerBarHeight(MediaQueryData media) {
   final h =
       media.size.height - media.padding.vertical - media.viewInsets.vertical;
@@ -66,6 +67,21 @@ double playerBarHeight(MediaQueryData media) {
 /// rechts zum Fensterrand.
 double playerBarMargin(MediaQueryData media) {
   return (media.size.width * 0.02).clamp(10.0, 20.0);
+}
+
+/// Animation der schwebenden Leiste. Pagination-Punkte nutzen exakt dieselben
+/// Werte, damit beide zusammen gleiten.
+const Duration playerBarAnimationDuration = Duration(milliseconds: 500);
+const Curve playerBarAnimationCurve = Curves.easeInOutCubic;
+
+/// Fester Freiraum über der Navigation für Inhalte, die von der schwebenden
+/// Player-Leiste nicht verdeckt werden dürfen (z. B. Pagination-Punkte).
+///
+/// Bewusst unabhängig davon, ob ein Sender läuft: Eine dynamische Reserve
+/// würde die Favoriten bei Start/Stopp verschieben. Der Abstand ist immer
+/// vorhanden, auch wenn die Leiste gerade unsichtbar ist.
+double playerBarClearance(MediaQueryData media) {
+  return playerBarHeight(media) + playerBarMargin(media) + 6;
 }
 
 /// Appweite, dunkle Player-Leiste über der unteren Navigation.

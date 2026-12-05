@@ -120,11 +120,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final media = MediaQuery.of(context);
 
     // Die Leiste erscheint nur bei aktivem Sender und wenn sie im Setup
-    // nicht deaktiviert wurde. Für sie wird echter Layout-Platz reserviert,
-    // damit keine Favoriten-Kachel verdeckt wird.
+    // nicht deaktiviert wurde. Sie wird als Overlay über den Views gezeichnet
+    // und verändert deren Layout nicht – sonst springen die Favoriten beim
+    // Start/Stopp eines Senders hoch und runter.
     final barVisible = settings.showPlayerBar && player.currentStation != null;
     final margin = playerBarMargin(media);
-    final reserved = barVisible ? playerBarHeight(media) + margin + 4 : 0.0;
     final navHeight = _navHeight(activeThemeId, media);
 
     // Pointer-/Mausaktivität im gesamten Fenster lässt die Leiste aufklappen.
@@ -149,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       key: ValueKey('player-$activeThemeId'),
                       child: activeThemeId == 'rns315'
                           ? Rns315RadioPlayerView(
-                              reservedBottom: reserved,
+                              playerBarVisible: barVisible,
                               onOpenStationList: () =>
                                   setState(() => _currentView = 1),
                               onOpenSettings: () =>
@@ -157,14 +157,14 @@ class _HomeScreenState extends State<HomeScreen> {
                             )
                           : activeThemeId == 'rcd510'
                           ? Rcd510RadioPlayerView(
-                              reservedBottom: reserved,
+                              playerBarVisible: barVisible,
                               onOpenStationList: () =>
                                   setState(() => _currentView = 1),
                               onOpenSettings: () =>
                                   setState(() => _currentView = 2),
                             )
                           : Mib2RadioPlayerView(
-                              reservedBottom: reserved,
+                              playerBarVisible: barVisible,
                               bottomBarExpanded: _bottomBarExpanded,
                               onOpenStationList: () =>
                                   setState(() => _currentView = 1),
@@ -173,27 +173,21 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                     ),
                     // 1: Senderliste
-                    Padding(
-                      padding: EdgeInsets.only(bottom: reserved),
-                      child: Mib2StationListView(
-                        onBack: () => setState(() => _currentView = 0),
-                        onOpenSettings: () => setState(() => _currentView = 2),
-                      ),
+                    Mib2StationListView(
+                      onBack: () => setState(() => _currentView = 0),
+                      onOpenSettings: () => setState(() => _currentView = 2),
                     ),
                     // 2: Einstellungen
-                    Padding(
-                      padding: EdgeInsets.only(bottom: reserved),
-                      child: Mib2SettingsView(
-                        onBack: () => setState(() => _currentView = 0),
-                      ),
+                    Mib2SettingsView(
+                      onBack: () => setState(() => _currentView = 0),
                     ),
                   ],
                 ),
                 // Appweite Player-Leiste direkt über der unteren Navigation.
                 if (barVisible)
                   AnimatedPositioned(
-                    duration: const Duration(milliseconds: 500),
-                    curve: Curves.easeInOutCubic,
+                    duration: playerBarAnimationDuration,
+                    curve: playerBarAnimationCurve,
                     left: margin,
                     right: margin,
                     bottom: navHeight > 0 ? navHeight + margin : margin,

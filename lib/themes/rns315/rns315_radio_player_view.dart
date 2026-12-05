@@ -9,6 +9,7 @@ import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/radio_player_service.dart';
 import '../../services/settings_service.dart';
+import '../../screens/player_bar.dart';
 import '../mib2/mib2_pagination_dots.dart';
 import '../player_actions.dart';
 import 'rns315_arc_favorites.dart';
@@ -24,14 +25,14 @@ class Rns315RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenStationList;
   final VoidCallback? onOpenSettings;
 
-  /// Platz für die appweite Player-Leiste über der Navigation.
-  final double reservedBottom;
+  /// Ob die schwebende Player-Leiste gerade sichtbar ist.
+  final bool playerBarVisible;
 
   const Rns315RadioPlayerView({
     super.key,
     this.onOpenStationList,
     this.onOpenSettings,
-    this.reservedBottom = 0,
+    this.playerBarVisible = false,
   });
 
   @override
@@ -187,7 +188,9 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                 // Der Bogen wird oberhalb der Seitenpunkte zentriert. So
                 // entsteht oben und unten ein gleichmäßiger Rand, statt dass
                 // der Bogen oben klebt und unten eine große Lücke bleibt.
-                const dotsZone = 32.0;
+                // Die Punkte liegen dauerhaft über der schwebenden Player-
+                // Leiste; die Reserve ist konstant (nichts springt).
+                final dotsZone = 32.0 + playerBarClearance(media);
                 final stageTop = math.max(
                   6.0,
                   (areaH - dotsZone - metrics.bandHeight) / 2,
@@ -350,10 +353,14 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
                     ),
 
                     // Seiten-Indikatoren wie im Discover Media am unteren Rand.
-                    Positioned(
+                    AnimatedPositioned(
+                      duration: playerBarAnimationDuration,
+                      curve: playerBarAnimationCurve,
                       left: 0,
                       right: 0,
-                      bottom: 0,
+                      bottom: widget.playerBarVisible
+                          ? playerBarClearance(media)
+                          : 0,
                       child: Mib2PaginationDots(
                         pageCount: pageCount,
                         currentPage: _currentPage,
@@ -366,8 +373,6 @@ class _Rns315RadioPlayerViewState extends State<Rns315RadioPlayerView> {
             ),
           ),
 
-          if (widget.reservedBottom > 0)
-            SizedBox(height: widget.reservedBottom),
           Rns315BottomBar(
             height: barHeight,
             onStationListTap: widget.onOpenStationList,

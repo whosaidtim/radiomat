@@ -8,6 +8,7 @@ import '../../models/radio_station.dart';
 import '../../services/custom_stations_service.dart';
 import '../../services/favorites_service.dart';
 import '../../services/radio_player_service.dart';
+import '../../screens/player_bar.dart';
 import '../mib2/mib2_pagination_dots.dart';
 import '../player_actions.dart';
 import 'rcd510_bottom_bar.dart';
@@ -23,14 +24,14 @@ class Rcd510RadioPlayerView extends StatefulWidget {
   final VoidCallback? onOpenStationList;
   final VoidCallback? onOpenSettings;
 
-  /// Platz für die appweite Player-Leiste über der Navigation.
-  final double reservedBottom;
+  /// Ob die schwebende Player-Leiste gerade sichtbar ist.
+  final bool playerBarVisible;
 
   const Rcd510RadioPlayerView({
     super.key,
     this.onOpenStationList,
     this.onOpenSettings,
-    this.reservedBottom = 0,
+    this.playerBarVisible = false,
   });
 
   @override
@@ -168,9 +169,17 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
                     areaH * 0.20,
                   );
                   const dotsHeight = 30.0;
+                  // Punkte liegen dauerhaft über der schwebenden Player-Leiste.
+                  // Konstant, damit Favoriten beim Start/Stopp nicht springen.
+                  final barClearance = playerBarClearance(media);
                   final gridAreaHeight = math.max(
                     0.0,
-                    areaH - outerPad - headerHeight - safeZone * 2 - dotsHeight,
+                    areaH -
+                        outerPad -
+                        headerHeight -
+                        safeZone * 2 -
+                        dotsHeight -
+                        barClearance,
                   );
                   // Die Pfeiltasten sind quadratisch und genau so hoch wie
                   // eine Favoriten-Kachel.
@@ -296,21 +305,30 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
                         SizedBox(
                           height: dotsHeight,
                           child: Center(
-                            child: Mib2PaginationDots(
-                              pageCount: pageCount,
-                              currentPage: _currentPage,
-                              onDotTap: _goToPage,
+                            // Transform bewegt nur die Punkte, nicht das Raster.
+                            child: AnimatedContainer(
+                              duration: playerBarAnimationDuration,
+                              curve: playerBarAnimationCurve,
+                              transform: Matrix4.translationValues(
+                                0,
+                                widget.playerBarVisible ? 0 : barClearance,
+                                0,
+                              ),
+                              child: Mib2PaginationDots(
+                                pageCount: pageCount,
+                                currentPage: _currentPage,
+                                onDotTap: _goToPage,
+                              ),
                             ),
                           ),
                         ),
+                        SizedBox(height: barClearance),
                       ],
                     ),
                   );
                 },
               ),
             ),
-            if (widget.reservedBottom > 0)
-              SizedBox(height: widget.reservedBottom),
             Rcd510BottomBar(
               height: barHeight,
               onStationListTap: widget.onOpenStationList,
