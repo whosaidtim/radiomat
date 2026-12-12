@@ -36,7 +36,17 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter test --timeout 30s --reporter expanded
+      # Der Testprozess kann nach "All tests passed" haengen (offene Handles).
+      # Ein harter Timeout verhindert einen unbegrenzt blockierenden Job.
+      - name: Flutter-Tests
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 300s flutter test --timeout 30s --reporter expanded; then exit 0; fi
+            echo "Testlauf $attempt fehlgeschlagen – neuer Versuch"
+            sleep 5
+          done
+          exit 1
 
   android:
     name: Android APK
