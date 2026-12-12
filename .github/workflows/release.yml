@@ -157,7 +157,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: Installer-Werkzeuge installieren
         shell: pwsh
-        run: choco install innosetup wixtoolset --no-progress -y
+        # flutter-action entpackt das Flutter-SDK per `unzip` in Git-Bash;
+        # neuere windows-latest-Images bringen das nicht mehr mit.
+        run: choco install innosetup wixtoolset unzip --no-progress -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
