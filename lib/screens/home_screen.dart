@@ -184,15 +184,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 // Appweite Player-Leiste direkt über der unteren Navigation.
-                if (barVisible)
-                  AnimatedPositioned(
+                // Sie bleibt im Baum und gleitet samt Fade ein/aus, damit der
+                // Übergang weich ist und kein Inhalt springt.
+                AnimatedPositioned(
+                  duration: playerBarAnimationDuration,
+                  curve: playerBarAnimationCurve,
+                  left: margin,
+                  right: margin,
+                  bottom: barVisible
+                      ? (navHeight > 0 ? navHeight + margin : margin)
+                      : -(playerBarHeight(media) + margin),
+                  child: AnimatedOpacity(
                     duration: playerBarAnimationDuration,
                     curve: playerBarAnimationCurve,
-                    left: margin,
-                    right: margin,
-                    bottom: navHeight > 0 ? navHeight + margin : margin,
-                    child: const PlayerBar(),
+                    opacity: barVisible ? 1 : 0,
+                    child: IgnorePointer(
+                      ignoring: !barVisible,
+                      child: const PlayerBar(),
+                    ),
                   ),
+                ),
                 // Benachrichtigungen schweben über allen Ansichten und
                 // stapeln sich unten rechts in der Ecke.
                 const Positioned.fill(child: Mib2NotificationHost()),

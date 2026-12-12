@@ -172,17 +172,16 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
                     areaH * 0.20,
                   );
                   const dotsHeight = 30.0;
-                  // Punkte liegen dauerhaft über der schwebenden Player-Leiste.
-                  // Konstant, damit Favoriten beim Start/Stopp nicht springen.
-                  final barClearance = playerBarClearance(media);
+                  // areaH stammt aus dem Expanded und berücksichtigt die
+                  // animierte Reserve unter den Punkten bereits. Sie hier
+                  // erneut abzuziehen würde die Kacheln unnötig verkleinern.
                   final gridAreaHeight = math.max(
                     0.0,
                     areaH -
                         outerPad -
                         headerHeight -
                         safeZone * 2 -
-                        dotsHeight -
-                        barClearance,
+                        dotsHeight,
                   );
                   // Die Pfeiltasten sind quadratisch und genau so hoch wie
                   // eine Favoriten-Kachel.
@@ -308,24 +307,20 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
                         SizedBox(
                           height: dotsHeight,
                           child: Center(
-                            // Transform bewegt nur die Punkte, nicht das Raster.
-                            child: AnimatedContainer(
-                              duration: playerBarAnimationDuration,
-                              curve: playerBarAnimationCurve,
-                              transform: Matrix4.translationValues(
-                                0,
-                                widget.playerBarVisible ? 0 : barClearance,
-                                0,
-                              ),
-                              child: Mib2PaginationDots(
-                                pageCount: pageCount,
-                                currentPage: _currentPage,
-                                onDotTap: _goToPage,
-                              ),
+                            child: Mib2PaginationDots(
+                              pageCount: pageCount,
+                              currentPage: _currentPage,
+                              onDotTap: _goToPage,
                             ),
                           ),
                         ),
-                        SizedBox(height: barClearance),
+                        AnimatedContainer(
+                          duration: playerBarAnimationDuration,
+                          curve: playerBarAnimationCurve,
+                          height: widget.playerBarVisible
+                              ? playerBarClearance(media)
+                              : 0,
+                        ),
                       ],
                     ),
                   );

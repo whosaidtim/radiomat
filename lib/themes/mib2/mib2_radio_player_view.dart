@@ -310,20 +310,17 @@ class _Mib2RadioPlayerViewState extends State<Mib2RadioPlayerView> {
           ),
         ),
 
-        // Pagination-Dots – dauerhaft über der schwebenden Player-Leiste.
-        // Die Reserve ist konstant, damit beim Start/Stopp nichts springt.
+        // Pagination-Dots. Die Reserve wird nur bei sichtbarer Player-Leiste
+        // benötigt und animiert ein- bzw. ausgeblendet. Dadurch nutzt das
+        // Raster ohne Leiste die volle Höhe; mit Leiste wird es animiert
+        // verkleinert, statt nach oben zu springen.
         Padding(
-          padding: EdgeInsets.only(
-            bottom: (h * 0.012).clamp(6.0, 16.0) + playerBarClearance(media),
-          ),
-          // Der Transform bewegt nur die Punkte – das Raster bleibt fest.
+          padding: EdgeInsets.only(bottom: (h * 0.012).clamp(6.0, 16.0)),
           child: AnimatedContainer(
             duration: playerBarAnimationDuration,
             curve: playerBarAnimationCurve,
-            transform: Matrix4.translationValues(
-              0,
-              widget.playerBarVisible ? 0 : playerBarClearance(media),
-              0,
+            padding: EdgeInsets.only(
+              bottom: widget.playerBarVisible ? playerBarClearance(media) : 0,
             ),
             child: Mib2PaginationDots(
               pageCount: pageCount,
