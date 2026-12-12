@@ -87,7 +87,7 @@ Es gibt drei umschaltbare Cockpit-Oberflächen: **Discover Media**, **RCD 315 / 
 - Mehrstufige Logosuche (Cache, Sender-Website, radio-browser, Wikimedia) mit Online-Auswahl
 
 **Anpassen**
-- Drei Zeilen der Player-Anzeige frei belegen; Schreibweise für Radiotext: Original, Caps-Lock oder First-Letter-Capslock
+- Drei Zeilen der Player-Anzeige frei belegen; Schreibweise für Radiotext: Original, Caps-Lock oder First-Letter-Capslock – global oder pro Sender im Bearbeiten-Dialog überschrieben
 - Zwei Akzentfarben, zwölf Presets, eigene Presets und Color-Picker mit Hex-Eingabe
 - Player-Leiste und Theme im Setup umschaltbar; alle Änderungen wirken sofort
 

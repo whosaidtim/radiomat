@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/radio_station.dart';
+import '../models/radio_text_case.dart';
 
 /// Verwaltet benutzerdefinierte Radiosender inklusive lokalem Persistieren.
 ///
@@ -110,6 +111,7 @@ class CustomStationsService extends ChangeNotifier {
           ? override.customLogoBase64
           : original.customLogoBase64,
       isCustom: true,
+      radioTextCase: override.radioTextCase ?? original.radioTextCase,
     );
   }
 
@@ -148,6 +150,19 @@ class CustomStationsService extends ChangeNotifier {
     }
     return station.borderRadius;
   }
+
+  /// Sender-spezifische Schreibweise: Überschreibung > eigener Sender >
+  /// direkt am Sender gespeicherter Wert. `null` bedeutet „global".
+  RadioTextCase? effectiveRadioTextCase(RadioStation station) {
+    final override = _overrides[station.stationUuid];
+    if (override != null) return override.radioTextCase;
+    final own = getCustomStation(station.stationUuid);
+    return own?.radioTextCase ?? station.radioTextCase;
+  }
+
+  /// Auflösung der Priorität: Sender-Override > globale Einstellung.
+  RadioTextCase radioTextCaseFor(RadioStation station, RadioTextCase global) =>
+      effectiveRadioTextCase(station) ?? global;
 
   /// Setzt eine Sender-Überschreibung (Name und/ oder Logo).
   Future<void> setOverride(RadioStation station) async {

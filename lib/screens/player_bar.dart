@@ -28,7 +28,9 @@ const double _playerBarInset = 7;
   required String stationName,
   required String track,
   required String artist,
+  RadioTextCase? textCase,
 }) {
+  final mode = textCase ?? config.radioTextCase;
   final values = <String>[];
   for (final field in [config.mainLine, config.subLine1, config.subLine2]) {
     if (field != PlayerDisplayField.title &&
@@ -36,7 +38,7 @@ const double _playerBarInset = 7;
       continue;
     }
     final raw = (field == PlayerDisplayField.title ? track : artist).trim();
-    final value = formatRadioText(raw, config.radioTextCase);
+    final value = formatRadioText(raw, mode);
     // Kein Land- oder Namens-Fallback, wenn ICY-Daten noch fehlen.
     if (value.isNotEmpty && !values.contains(value)) {
       values.add(value);
@@ -108,6 +110,10 @@ class PlayerBar extends StatelessWidget {
       stationName: name,
       track: player.track ?? '',
       artist: player.artist ?? '',
+      textCase: customStations.radioTextCaseFor(
+        station,
+        settings.displayConfig.radioTextCase,
+      ),
     );
 
     final media = MediaQuery.of(context);

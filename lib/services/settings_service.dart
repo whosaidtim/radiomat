@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/radio_text_case.dart';
+export '../models/radio_text_case.dart';
+
 /// Wählbare Felder für den Player-Header.
 enum PlayerDisplayField { stationName, title, artist, country, none }
 
@@ -20,50 +23,6 @@ extension PlayerDisplayFieldLabel on PlayerDisplayField {
       case PlayerDisplayField.none:
         return 'Aus (Nichts anzeigen)';
     }
-  }
-}
-
-/// Schreibweise für Radiotext (Titel und Interpret).
-enum RadioTextCase { original, upper, title }
-
-extension RadioTextCaseLabel on RadioTextCase {
-  String get label => switch (this) {
-    RadioTextCase.original => 'Original (unverändert)',
-    RadioTextCase.upper => 'Caps-Lock',
-    RadioTextCase.title => 'First-Letter-Capslock',
-  };
-}
-
-bool _isLetter(String char) => char.toUpperCase() != char.toLowerCase();
-
-String _capitalizeWords(String text) {
-  return text.splitMapJoin(
-    RegExp(r'\s+'),
-    onNonMatch: (word) {
-      if (word.isEmpty) return word;
-      var index = 0;
-      // Erstes Wortzeichen nach evtl. Satzzeichen groß schreiben.
-      while (index < word.length && !_isLetter(word[index])) {
-        index++;
-      }
-      if (index >= word.length) return word;
-      return '${word.substring(0, index)}'
-          '${word[index].toUpperCase()}'
-          '${word.substring(index + 1)}';
-    },
-  );
-}
-
-/// Wendet die im Setup gewählte Schreibweise auf Titel/Interpret an.
-/// `original` lässt den Text vollständig unverändert.
-String formatRadioText(String text, RadioTextCase mode) {
-  switch (mode) {
-    case RadioTextCase.original:
-      return text;
-    case RadioTextCase.upper:
-      return text.toUpperCase();
-    case RadioTextCase.title:
-      return _capitalizeWords(text);
   }
 }
 

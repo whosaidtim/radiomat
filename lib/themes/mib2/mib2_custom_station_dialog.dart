@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/radio_station.dart';
+import '../../models/radio_text_case.dart';
 import 'mib2_logo_search_dialog.dart';
 import 'mib2_station_logo.dart';
 
@@ -40,6 +41,7 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
   late final TextEditingController _urlController;
   late final TextEditingController _logoUrlController;
   late String _customLogoBase64;
+  late RadioTextCase? _textCase;
   bool _processingImage = false;
 
   @override
@@ -53,6 +55,7 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
       text: widget.existing?.favicon ?? '',
     );
     _customLogoBase64 = widget.existing?.customLogoBase64 ?? '';
+    _textCase = widget.existing?.radioTextCase;
   }
 
   @override
@@ -179,6 +182,7 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
       borderRadius: base?.borderRadius ?? 0,
       customLogoBase64: _customLogoBase64,
       isCustom: true,
+      radioTextCase: _textCase,
     );
     Navigator.pop(context, station);
   }
@@ -336,6 +340,42 @@ class _CustomStationDialogState extends State<_CustomStationDialog> {
                       borderSide: BorderSide(color: widget.accentColor),
                     ),
                   ),
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<RadioTextCase?>(
+                  value: _textCase,
+                  isExpanded: true,
+                  icon: const Icon(Icons.arrow_drop_down_rounded),
+                  decoration: InputDecoration(
+                    labelText: 'Radiotext-Schreibweise',
+                    hintText: radioTextCaseLabel(null),
+                    hintStyle: TextStyle(color: Colors.grey.shade600),
+                    labelStyle: TextStyle(color: Colors.grey.shade400),
+                    enabledBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: Colors.grey.shade700),
+                    ),
+                    focusedBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: widget.accentColor),
+                    ),
+                  ),
+                  items: [
+                    DropdownMenuItem<RadioTextCase?>(
+                      value: null,
+                      child: Text(
+                        radioTextCaseLabel(null),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    for (final mode in RadioTextCase.values)
+                      DropdownMenuItem<RadioTextCase?>(
+                        value: mode,
+                        child: Text(
+                          mode.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _textCase = value),
                 ),
               ],
             ),

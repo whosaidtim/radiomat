@@ -55,10 +55,11 @@ test/                      Widget- und Service-Tests
 **Anzeige (`PlayerDisplayConfig`):**
 - Drei Zeilen unabhängig belegbar mit `stationName`, `title`, `artist`, `country`, `none`.
 - **Strikt:** Fehlen ICY-Daten, rutscht kein Land als Fallback nach.
-- `radioTextCase`: `original` (Standard), `upper` („Caps-Lock") oder `title` („First-Letter-Capslock"). `formatRadioText()` gilt nur für **Titel und Interpret** – nie für Sendername, Land oder Fehlermeldungen. Alle Anzeigestellen nutzen es: Theme-Header (`resolveField`), Player-Leiste, `MediaItem`, RCD-510.
+- `radioTextCase`: `original` (Standard), `upper` („Caps-Lock") oder `title` („First-Letter-Capslock"). `formatRadioText()` gilt nur für **Titel und Interpret** – nie für Sendername, Land oder Fehlermeldungen. Enum und Helper liegen in `models/radio_text_case.dart`, `settings_service.dart` re-exportiert sie.
+- **Priorität pro Sender:** `CustomStationsService.radioTextCaseFor(station, global)` = Sender-Override (bzw. eigener Sender) > globale Einstellung > Originaltext. `null` am Sender bedeutet „Global". Der Wert wird im Sender-Dialog (*Radiotext-Schreibweise*) gesetzt, in `RadioStation.radioTextCase` gespeichert und ist Teil von `stationOverrides`/`customStations` im Backup. Alle Anzeigestellen nutzen die Auflösung: Theme-Header (`resolveField`), Player-Leiste, `MediaItem`, RCD-510.
 - Gespeichert in SharedPreferences und im `.radiomat`-Backup; fehlender Wert = `original`.
 
-**Player-Leiste:** Nur bei aktivem Sender und wenn `showPlayerBar` (Standard `true`) gilt. Wird als `AnimatedPositioned` **über** den Views gezeichnet und nimmt **keinen Layout-Platz** – Favoriten dürfen beim Start/Stopp nicht springen. Pagination-Punkte haben eine **konstante** `playerBarClearance` und gleiten mit `playerBarAnimationDuration` (500 ms, `easeInOutCubic`) synchron zur Leiste; nie das Raster verändern.
+**Player-Leiste:** Nur bei aktivem Sender und wenn `showPlayerBar` (Standard `true`) gilt. Wird als `AnimatedPositioned` mit Fade **über** den Views gezeichnet. Die Reserve `playerBarClearance` unter den Pagination-Punkten wird **nur bei sichtbarer Leiste** benötigt und über `AnimatedContainer` / `AnimatedPositioned` mit `playerBarAnimationDuration` (500 ms, `easeInOutCubic`) ein- und ausgeblendet: Ohne Leiste nutzen die Favoriten die volle Höhe, mit Leiste verkleinern sie sich weich. Nie die Reserve konstant lassen und per `Transform` kompensieren – das erzeugt ein Loch zwischen Raster und Punkten (Querformat auf Android).
 
 **Setup-Menü:** Gruppen *Darstellung* (Themes, Farben, Aussehen), *Wiedergabe* (Sleep-Timer), *Inhalte* (Eigene Sender, Favoriten-Seiten), *Sicherung* (Backup). Auf schmalen Screens erst Kategorie-Übersicht, dann Seite per Antippen.
 
@@ -80,6 +81,7 @@ test/                      Widget- und Service-Tests
 ## 4. Audio, ICY & Sleep-Timer
 
 - `RadioPlayerService` exponiert `isPlaying`, `isBuffering`, `errorMessage`, `artist`, `track`; jeder Sender ist direkt abspielbar.
+- **Alle Player-Befehle** (`playStation`, `stop`, `resume`, `togglePlayPause`, `setVolume`) laufen über `_commandLock` (`package:synchronized`). UI, Android Auto und Sleep-Timer dürfen libmpv nicht gleichzeitig kommandieren – das ist ein plausibler Auslöser für native Abstürze gewesen. `dispose()` wartet ebenfalls auf die Sperre. Ein bereits laufender Sender wird von `playFromMediaId` nicht erneut geöffnet.
 - ICY (`icy_metadata_io.dart`): `Icy-MetaData: 1`, `icy-metaint`-Blöcke, `StreamTitle` trennen an `' - '`, `' – '`, `'|'`, `' / '`. `TrackOrderService` erkennt die Reihenfolge pro `stationUuid` über iTunes (`radiomat_station_track_order`), max. 8 Versuche/Sitzung, Standard: Interpret zuerst.
 - Sleep-Timer: Presets 5/10/15/30 min, 1/2/3/6/12/24 h; Wheel Picker 00:00:01–24:00:00. Lautstärke linear auf 0, dann `stop()`; Fade 30 s oder proportional, bei 1 s direkt. Sekunden in `radiomat_sleep_timer_seconds` gespeichert, alte Minutenwerte werden übernommen.
 
@@ -96,7 +98,7 @@ test/                      Widget- und Service-Tests
   "customPresets": [{ "name": "Mein GTI", "primary": 4293197824, "accent": 4294919236 }],
   "favoritesPages": [{ "slots": [{ "station": { "stationuuid": "..." } }, { "station": null }] }],
   "customStations": [{ "stationuuid": "custom_...", "name": "...", "url_resolved": "https://...", "customLogoBase64": "...", "isCustom": true }],
-  "stationOverrides": [{ "stationuuid": "de12345", "name": "Neuer Name", "customLogoBase64": "..." }],
+  "stationOverrides": [{ "stationuuid": "de12345", "name": "Neuer Name", "customLogoBase64": "...", "radioTextCase": "title" }],
   "stationLogos": { "de12345": "<Base64-PNG>" },
   "activeThemeId": "mib2",
   "settings": {
@@ -123,7 +125,7 @@ test/                      Widget- und Service-Tests
 
 ## 7. Plattform & Release
 
-- Anzeigename überall **Radiomat**. Android: `SystemUiMode.immersiveSticky`, `windowFullscreen`, `windowLayoutInDisplayCutoutMode="shortEdges"`. Linux: App-ID `de.whosaidtim.radiomat`, Desktop-Datei `linux/radiomat.desktop`, Icon `linux/radiomat-512.png` (64 px gerundete Ecken), Installation via `linux/install_desktop_entry.sh`.
+- Anzeigename überall **Radiomat**. Android: `SystemUiMode.immersiveSticky`, `windowFullscreen`, `windowLayoutInDisplayCutoutMode="shortEdges"`; der `AudioService` läuft mit `android:stopWithTask="false"`, damit Android Auto ihn auch nach dem Wischen aus der Taskliste binden kann. Linux: App-ID `de.whosaidtim.radiomat`, Desktop-Datei `linux/radiomat.desktop`, Icon `linux/radiomat-512.png` (64 px gerundete Ecken), Installation via `linux/install_desktop_entry.sh`.
 - Icon-Vorlage `assets/app-icon.png`; adaptive Layer (`app-icon-background/foreground/monochrome.png`) mit `flutter_launcher_icons` erzeugen, `adaptive_icon_foreground_inset: 0`. Nach Icon-Wechsel ggf. Launcher-Cache leeren.
 - Android-Signing: Keystore `~/radiomat-release.jks` (Alias `radiomat`, JKS), Werte aus `android/key.properties` oder Env `ANDROID_KEYSTORE_FILE/PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Ohne Keystore bleibt der Build **unsigned**. `*.jks`, `*.keystore`, `key.properties` sind gitignored.
 - R8 behält `com.ryanheise.audioservice.**`, `com.alexmercerind.**` und App-Klassen.

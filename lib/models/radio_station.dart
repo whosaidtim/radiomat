@@ -1,3 +1,5 @@
+import 'radio_text_case.dart';
+
 /// Datenmodell für einen Radiosender (API-Sender oder eigener Sender).
 class RadioStation {
   final String stationUuid;
@@ -15,6 +17,9 @@ class RadioStation {
   final String customLogoBase64;
   final bool isCustom;
 
+  /// Sender-spezifische Radiotext-Schreibweise. `null` = globale Einstellung.
+  final RadioTextCase? radioTextCase;
+
   const RadioStation({
     required this.stationUuid,
     required this.name,
@@ -30,6 +35,7 @@ class RadioStation {
     this.borderRadius = 0,
     this.customLogoBase64 = '',
     this.isCustom = false,
+    this.radioTextCase,
   });
 
   RadioStation copyWith({
@@ -47,6 +53,7 @@ class RadioStation {
     int? bitrate,
     String? customLogoBase64,
     bool? isCustom,
+    RadioTextCase? radioTextCase,
   }) {
     return RadioStation(
       stationUuid: stationUuid ?? this.stationUuid,
@@ -63,6 +70,7 @@ class RadioStation {
       bitrate: bitrate ?? this.bitrate,
       customLogoBase64: customLogoBase64 ?? this.customLogoBase64,
       isCustom: isCustom ?? this.isCustom,
+      radioTextCase: radioTextCase ?? this.radioTextCase,
     );
   }
 
@@ -83,6 +91,7 @@ class RadioStation {
       bitrate: json['bitrate'] as int? ?? 0,
       customLogoBase64: json['customLogoBase64'] as String? ?? '',
       isCustom: json['isCustom'] as bool? ?? false,
+      radioTextCase: parseRadioTextCase(json['radioTextCase'] as String?),
     );
   }
 
@@ -102,6 +111,7 @@ class RadioStation {
       'bitrate': bitrate,
       if (customLogoBase64.isNotEmpty) 'customLogoBase64': customLogoBase64,
       if (isCustom) 'isCustom': isCustom,
+      if (radioTextCase != null) 'radioTextCase': radioTextCase!.name,
     };
   }
 

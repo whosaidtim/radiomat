@@ -24,6 +24,10 @@ Neue Oberflächen erben von `RadiomatTheme` und werden in `ThemeRegistry` regist
 Windows). Ein Sender wird direkt über `playStation()` gestartet, ohne vorher Favorit zu
 sein. Nach außen sind `isPlaying`, `isBuffering`, `errorMessage`, `artist` und `track`
 sichtbar; der Sleep-Timer steuert die Lautstärke über `setVolume()`.
+Alle Befehle an den Player laufen über eine gemeinsame Sperre
+(`_commandLock`, `package:synchronized`), damit UI, Android Auto und Sleep-Timer
+nicht gleichzeitig native libmpv-Operationen auslösen. `dispose()` wartet
+ebenfalls darauf.
 
 ICY-Metadaten liest `icy_metadata_io.dart` über `Icy-MetaData: 1` und die
 `icy-metaint`-Blöcke. `StreamTitle` wird an `' - '`, `' – '`, `'|'` und `' / '` in
@@ -81,10 +85,17 @@ wird nur auf Titel und Interpret angewendet; Sendername und Land bleiben unberü
 Fehlen ICY-Daten, rutscht kein Land als Fallback nach, weil die Felder strikt
 zugeordnet sind.
 
-Die untere Player-Leiste ist ein Overlay (`AnimatedPositioned` in `HomeScreen`) und
-nimmt keinen Layout-Platz – die Favoriten bleiben beim Start/Stopp eines Senders an
-ihrer Position. Die Pagination-Punkte haben eine konstante `playerBarClearance` und
-gleiten mit derselben 500-ms-Animation mit.
+Pro Sender kann die Schreibweise im Bearbeiten-Dialog überschrieben werden.
+`CustomStationsService.radioTextCaseFor()` löst die Priorität Sender-Override →
+globale Einstellung → Originaltext auf; `null` am Sender bedeutet „Global".
+Der Wert liegt in `RadioStation.radioTextCase` und wandert mit den eigenen
+Sendern bzw. `stationOverrides` ins Backup.
+
+Die untere Player-Leiste ist ein Overlay (`AnimatedPositioned` mit Fade in
+`HomeScreen`). Die Reserve `playerBarClearance` unter den Pagination-Punkten wird
+nur bei sichtbarer Leiste benötigt und mit derselben 500-ms-Animation ein- bzw.
+ausgeblendet. Ohne Leiste nutzen die Favoriten die volle Höhe; mit Leiste werden
+sie weich verkleinert, ohne dass die Leiste Inhalte verdeckt.
 
 ## Logos
 
@@ -105,8 +116,9 @@ keine app-privaten `file://`-Dateien lesen kann.
 ## Backup
 
 `.radiomat` ist JSON mit `schemaVersion: 4`. Enthalten sind Ambientefarben und
-Custom-Presets, alle Favoriten-Seiten, eigene Sender und Überschreibungen,
-Base64-Logos (`stationLogos`), das aktive Theme sowie `settings` mit
+Custom-Presets, alle Favoriten-Seiten, eigene Sender und Überschreibungen
+(einschließlich deren `radioTextCase`), Base64-Logos (`stationLogos`), das aktive
+Theme sowie `settings` mit
 `displayConfig` (inklusive `radioTextCase`), `sleepTimerSeconds` und
 `showPlayerBar`. Ältere Versionen und alte Minuten-Werte des Sleep-Timers werden
 beim Import übernommen.

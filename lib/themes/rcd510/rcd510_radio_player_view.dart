@@ -142,7 +142,10 @@ class _Rcd510RadioPlayerViewState extends State<Rcd510RadioPlayerView> {
         artistText = 'Stream nicht erreichbar';
         titleText = player.errorMessage!;
       } else {
-        final textCase = settings.displayConfig.radioTextCase;
+        final textCase = customStations.radioTextCaseFor(
+          currentStation,
+          settings.displayConfig.radioTextCase,
+        );
         artistText = formatRadioText(player.artist ?? '', textCase);
         titleText = formatRadioText(player.track ?? '', textCase);
       }

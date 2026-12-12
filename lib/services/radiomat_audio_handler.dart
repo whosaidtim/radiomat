@@ -191,18 +191,22 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   /// Löst ein Anzeigefeld exakt wie die Player-Views auf (kein Land-Fallback,
   /// wenn Titel/Interpret noch keine ICY-Daten haben).
   String _resolveField(PlayerDisplayField field, RadioStation station) {
+    final textCase = customStations.radioTextCaseFor(
+      station,
+      settings.displayConfig.radioTextCase,
+    );
     switch (field) {
       case PlayerDisplayField.stationName:
         return customStations.effectiveName(station);
       case PlayerDisplayField.title:
         return formatRadioText(
           player.track?.trim() ?? '',
-          settings.displayConfig.radioTextCase,
+          textCase,
         );
       case PlayerDisplayField.artist:
         return formatRadioText(
           player.artist?.trim() ?? '',
-          settings.displayConfig.radioTextCase,
+          textCase,
         );
       case PlayerDisplayField.country:
         return [

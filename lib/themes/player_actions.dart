@@ -128,13 +128,14 @@ class RadiomatPlayerActions {
     CustomStationsService customStations, {
     RadioTextCase textCase = RadioTextCase.original,
   }) {
+    final effectiveCase = customStations.radioTextCaseFor(station, textCase);
     switch (field) {
       case PlayerDisplayField.stationName:
         return customStations.effectiveName(station);
       case PlayerDisplayField.title:
-        return formatRadioText(player.track ?? '', textCase);
+        return formatRadioText(player.track ?? '', effectiveCase);
       case PlayerDisplayField.artist:
-        return formatRadioText(player.artist ?? '', textCase);
+        return formatRadioText(player.artist ?? '', effectiveCase);
       case PlayerDisplayField.country:
         return [
           station.country,
