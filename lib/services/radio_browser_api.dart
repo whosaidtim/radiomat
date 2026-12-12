@@ -49,7 +49,7 @@ class RadioState {
 /// Service für die Kommunikation mit der radio-browser.info API.
 class RadioBrowserApi {
   static const String _baseUrl = 'https://de1.api.radio-browser.info/json';
-  static const String _userAgent = 'Radiomat/1.1.0 (Flutter)';
+  static const String _userAgent = 'Radiomat/1.2.0 (Flutter)';
 
   static Map<String, String> get _headers => {
         'User-Agent': _userAgent,
