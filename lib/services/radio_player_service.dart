@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:synchronized/synchronized.dart';
 
 import '../models/radio_station.dart';
 import 'icy_metadata_stub.dart' if (dart.library.io) 'icy_metadata_io.dart';
@@ -15,6 +16,12 @@ class RadioPlayerService extends ChangeNotifier {
   StreamSubscription<bool>? _bufferingSub;
   StreamSubscription<String>? _errorSub;
   StreamSubscription<String>? _icySub;
+
+  /// `open`, `stop`, `play`, `pause` und `setVolume` laufen über eine
+  /// gemeinsame Sperre. UI, Android Auto und Sleep-Timer können sonst
+  /// gleichzeitig native libmpv-Befehle auslösen – das kann den Player
+  /// in einen inkonsistenten Zustand bringen und auf Android abstürzen.
+  final Lock _commandLock = Lock();
 
   RadioStation? _currentStation;
   bool _isPlaying = false;
@@ -54,15 +61,17 @@ class RadioPlayerService extends ChangeNotifier {
 
   /// Setzt die Lautstärke; wird vom Sleep-Timer für das Ausblenden genutzt.
   Future<void> setVolume(double volume) async {
-    if (_disposed) return;
-    final value = volume < 0
-        ? 0.0
-        : volume > 1
-        ? 1.0
-        : volume;
-    _volume = value;
-    if (value > 0) _lastAudibleVolume = value;
-    await _player.setVolume(value * 100);
+    await _commandLock.synchronized(() async {
+      if (_disposed) return;
+      final value = volume < 0
+          ? 0.0
+          : volume > 1
+          ? 1.0
+          : volume;
+      _volume = value;
+      if (value > 0) _lastAudibleVolume = value;
+      await _player.setVolume(value * 100);
+    });
   }
 
   RadioPlayerService({TrackOrderService? trackOrder})
@@ -90,11 +99,23 @@ class RadioPlayerService extends ChangeNotifier {
   }
 
   /// Startet die Wiedergabe eines Senders sofort (unabhängig von Favoriten).
-  Future<void> playStation(RadioStation station) async {
+  Future<void> playStation(RadioStation station) =>
+      _commandLock.synchronized(() => _playStationLocked(station));
+
+  Future<void> _playStationLocked(RadioStation station) async {
+    // Denselben Sender nicht erneut öffnen, während er läuft Android Auto
+    // kann playFromMediaId mehrfach für die aktuelle Kachel kommen.
+    if (_currentStation?.stationUuid == station.stationUuid &&
+        _isPlaying &&
+        !_isBuffering) {
+      return;
+    }
     // Nach einem Sleep-Timer kann die Lautstärke bei 0 liegen; der nächste
     // Sender soll wieder hörbar starten.
     if (_volume <= 0 && _lastAudibleVolume > 0) {
-      await setVolume(_lastAudibleVolume);
+      // Direkt, ohne erneut die Sperre zu nehmen (wir sind bereits darin).
+      _volume = _lastAudibleVolume;
+      await _player.setVolume(_lastAudibleVolume * 100);
     }
     await _trackOrder.ensureLoaded();
     _currentStation = station;
@@ -211,22 +232,22 @@ class RadioPlayerService extends ChangeNotifier {
   /// Pausiert oder setzt die Wiedergabe fort.
   /// Nimmt die Wiedergabe eines bereits geladenen Senders wieder auf, ohne
   /// den Stream neu zu öffnen (z. B. nach Audio-Fokus-Unterbrechungen).
-  Future<void> resume() async {
+  Future<void> resume() => _commandLock.synchronized(() async {
     if (_disposed || _currentStation == null || _isPlaying) return;
     await _player.play();
-  }
+  });
 
-  Future<void> togglePlayPause() async {
+  Future<void> togglePlayPause() => _commandLock.synchronized(() async {
     if (_currentStation == null) return;
     if (_isPlaying) {
       await _player.pause();
     } else {
       await _player.play();
     }
-  }
+  });
 
   /// Stoppt die Wiedergabe vollständig.
-  Future<void> stop() async {
+  Future<void> stop() => _commandLock.synchronized(() async {
     await _icySub?.cancel();
     _icySub = null;
     await _player.stop();
@@ -238,7 +259,7 @@ class RadioPlayerService extends ChangeNotifier {
     _track = null;
     _rawStreamTitle = null;
     notifyListeners();
-  }
+  });
 
   @override
   void dispose() {
@@ -248,7 +269,10 @@ class RadioPlayerService extends ChangeNotifier {
     _bufferingSub?.cancel();
     _errorSub?.cancel();
     _icySub?.cancel();
-    _player.dispose();
+    // Erst disposed, wenn keine native Operation mehr läuft.
+    unawaited(_commandLock.synchronized(() async {
+      _player.dispose();
+    }));
     super.dispose();
   }
 }
