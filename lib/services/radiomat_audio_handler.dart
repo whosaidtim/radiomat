@@ -8,6 +8,7 @@ import '../models/radio_station.dart';
 import 'auto_browse_labels.dart';
 import 'custom_stations_service.dart';
 import 'favorites_service.dart';
+import 'image_loader_io.dart';
 import 'logo_cache_service.dart';
 import 'radio_browser_api.dart';
 import 'radio_player_service.dart';
@@ -67,14 +68,17 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     unawaited(_notifyChildrenSafely());
   }
 
-  Future<void> _notifyChildrenSafely() async {
+  Future<void> _notifyChildrenSafely([String parentId = mediaRootTop]) async {
     try {
       // ignore: deprecated_member_use
-      await AudioServiceBackground.notifyChildrenChanged(mediaRootTop);
+      await AudioServiceBackground.notifyChildrenChanged(parentId);
     } catch (e) {
-      debugPrint('Browse-Wurzel konnte nicht angekündigt werden: $e');
+      debugPrint('Browse-Änderung konnte nicht angekündigt werden: $e');
     }
   }
+
+  /// Sender, deren Logo-Auflösung bereits im Hintergrund läuft.
+  final Set<String> _logoResolutionsInFlight = {};
 
   final RadioPlayerService player;
   final FavoritesService favorites;
@@ -179,6 +183,10 @@ class RadiomatAudioHandler extends BaseAudioHandler {
   void _onFavoritesChanged() {
     if (_disposed) return;
     unawaited(_publishQueue());
+    // Auch das Now-Playing-Item aktualisieren: Eine Umbenennung/ein
+    // Logo-Wechsel muss sofort in Android Auto sichtbar werden, nicht
+    // erst beim nächsten Senderwechsel.
+    unawaited(_publishMediaItem());
   }
 
   void _onSettingsChanged() {
@@ -260,8 +268,66 @@ class RadiomatAudioHandler extends BaseAudioHandler {
     } catch (e) {
       debugPrint('Logo-Datei nicht verfügbar: $e');
     }
+    if (uri == null && override.isEmpty) {
+      // Kein eigenes/cached Logo: Auflösung im Hintergrund anstoßen, damit
+      // Android Auto beim nächsten Öffnen den echten Senderlogo zeigt
+      // (nicht nur das oft winzige Favicon). Blockiert die Browse-Antwort
+      // nicht.
+      _resolveLogoInBackground(station);
+    }
     // Nie ohne Icon: zuerst Favicon, dann das App-Icon als letztes Fallback.
     return uri ?? _faviconUri(station) ?? await logoCache.fallbackArtUri();
+  }
+
+  /// Löst das Logo eines nur in Android Auto sichtbaren Senders im
+  /// Hintergrund auf (Resolver wie in der Senderliste) und aktualisiert
+  /// danach Queue, Now-Playing und die betroffenen Browse-Ordner.
+  void _resolveLogoInBackground(RadioStation station) {
+    final uuid = station.stationUuid;
+    if (uuid.isEmpty || _disposed) return;
+    if (customStations.effectiveLogo(station).isNotEmpty) return;
+    if (!_logoResolutionsInFlight.add(uuid)) return;
+    unawaited(() async {
+      try {
+        await logoCache.ensureLoaded();
+        if (_disposed) return;
+        final bytes = await resolveStationLogo(
+          cacheKey: uuid,
+          faviconUrl: customStations.effectiveFavicon(station).trim(),
+          homepageUrl: station.homepage,
+          streamUrl: station.urlResolved,
+        );
+        if (bytes == null || _disposed) return;
+        await logoCache.saveLogo(uuid, bytes);
+        // Quadratische Datei schreiben, damit content:// sofort gilt.
+        await logoCache.fileUriFor(uuid);
+        if (_disposed) return;
+        unawaited(_publishQueue());
+        unawaited(_publishMediaItem());
+        await _notifyParentsOf(station);
+      } catch (e) {
+        debugPrint('AA-Logo-Auflösung fehlgeschlagen: $e');
+      } finally {
+        _logoResolutionsInFlight.remove(uuid);
+      }
+    }());
+  }
+
+  /// Meldet Android Auto alle Browse-Ordner, in denen der Sender auftaucht.
+  Future<void> _notifyParentsOf(RadioStation station) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final parents = <String>{
+      mediaRootTop,
+      mediaRootFavorites,
+      if (station.country.trim().isNotEmpty)
+        '$mediaCountryPrefix${station.country.trim()}',
+      if (station.state.trim().isNotEmpty)
+        '$mediaStatePrefix${station.state.trim()}',
+      for (final tag in station.tagSet) '$mediaTagPrefix$tag',
+    };
+    for (final parentId in parents) {
+      await _notifyChildrenSafely(parentId);
+    }
   }
 
   /// MediaItem für die Warteschlange / den Browse-Tree.
@@ -308,6 +374,7 @@ class RadiomatAudioHandler extends BaseAudioHandler {
         mediaItem.add(
           last.copyWith(
             title: stationName,
+            album: stationName,
             artist: '',
             displayTitle: stationName,
             displaySubtitle: '',
@@ -534,6 +601,12 @@ class RadiomatAudioHandler extends BaseAudioHandler {
 
   @override
   Future<void> skipToPrevious() => _skip(-1);
+
+  /// Task wurde aus den Recents entfernt: bewusst nichts tun. Der Dienst
+  /// läuft mit `stopWithTask="false"` weiter und bleibt für Android Auto
+  /// bindbar; ein Stop hier würde AA die Verbindung kappen.
+  @override
+  Future<void> onTaskRemoved() async {}
 
   @override
   Future<void> playFromMediaId(

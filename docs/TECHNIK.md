@@ -71,7 +71,12 @@ Flaggenbilder aus `assets/flags/` – zur Laufzeit gerenderte Flaggen hatten den
 App-Start blockiert. Suche läuft über `RadioBrowserApi.searchStations`; gefundene
 Sender werden zwischengespeichert, damit `playFromMediaId` sie direkt starten kann.
 Vor jeder Browse- oder Play-Anfrage wartet der Handler auf das Laden von
-Favoriten, eigenen Sendern und Logos.
+Favoriten, eigenen Sendern und Logos. Namen und Artwork kommen immer aus den
+effektiven Werten (Überschreibung > eigener Sender > API-Daten). Hat ein Sender
+weder eigenes Logo noch Cache-Eintrag, löst der Handler die Logo-Suche im
+Hintergrund aus und aktualisiert danach Queue, Now-Playing und die betroffenen
+Browse-Ordner, damit auch nur in Android Auto gesehene Sender ihr echtes Logo
+zeigen statt nur des Favicons.
 
 Native Voraussetzungen: `AudioServiceActivity`, `AudioService` als
 `MediaBrowserService`, `MediaButtonReceiver`, `FOREGROUND_SERVICE(_MEDIA_PLAYBACK)`,

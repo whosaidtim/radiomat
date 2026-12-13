@@ -12,7 +12,7 @@
 
     <application
         android:label="Radiomat"
-        android:name="${applicationName}"
+        android:name=".RadiomatApplication"
         android:icon="@mipmap/ic_launcher">
         <!-- AudioServiceActivity bindet die MediaSession und leitet Medientasten
              sowie Android-Auto-Browser-Anfragen an audio_service weiter. -->

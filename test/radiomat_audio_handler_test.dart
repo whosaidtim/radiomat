@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -315,6 +318,101 @@ void main() {
     final favs = await handler.getChildren(mediaRootFavorites);
     expect(favs, hasLength(3));
     expect(favs.every((item) => item.artUri != null), isTrue);
+  });
+
+  test(
+    'AA-Bibliothek zeigt Override-Name und eigenes Logo statt Favicon',
+    () async {
+      // path_provider mocken, damit fileUriFor die quadratische Logo-Datei
+      // schreiben kann (Linux-Plattform der Tests → file://-URI).
+      final tmp = Directory.systemTemp.createTempSync('radiomat_aa_test_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (call) async => tmp.path,
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding
+            .instance
+            .defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/path_provider'),
+              null,
+            ),
+      );
+
+      const tinyPng =
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      await customStations.setOverride(
+        c.copyWith(
+          name: 'Mein ENERGY',
+          favicon: 'https://example.com/favicon.png',
+          customLogoBase64: tinyPng,
+        ),
+      );
+      await settle();
+
+      final favs = await handler.getChildren(mediaRootFavorites);
+      final item = favs.singleWhere(
+        (entry) => entry.id == '$mediaStationPrefix${c.stationUuid}',
+      );
+      expect(item.title, 'Mein ENERGY');
+      expect(item.album, 'Mein ENERGY');
+      // Eigenes Logo (Datei) statt HTTP-Favicon.
+      expect(item.artUri, isNotNull);
+      expect(item.artUri!.scheme, 'file');
+      expect(item.artUri!.path, endsWith('art_sq_c.png'));
+
+      // Auch die Queue (Now-Playing-Nachfolger in AA) nutzt die Overrides.
+      final queueTitles = handler.queue.value
+          .map((entry) => entry.title)
+          .toList();
+      expect(queueTitles, contains('Mein ENERGY'));
+    },
+  );
+
+  test(
+    'Umbenennung eines eigenen Senders wirkt in Favoriten und AA-Bibliothek',
+    () async {
+      const d = RadioStation(
+        stationUuid: 'd',
+        name: 'Klassik Radio - Live',
+        urlResolved: 'url-d',
+        isCustom: true,
+      );
+      // Favorit speichert eine Kopie mit dem alten Namen.
+      await favorites.setFavorite(0, 3, d);
+      await customStations.addStation(d);
+      // Später wird der eigene Sender umbenannt und bekommt ein Logo.
+      await customStations.updateStation(
+        d.copyWith(name: 'Klassik Radio', customLogoBase64: 'QUJD'),
+      );
+
+      // Der Snapshot im Favoriten darf den alten Namen nicht zeigen.
+      expect(customStations.effectiveName(d), 'Klassik Radio');
+      expect(customStations.effectiveLogo(d), 'QUJD');
+
+      final favs = await handler.getChildren(mediaRootFavorites);
+      final item = favs.singleWhere(
+        (entry) => entry.id == '$mediaStationPrefix${d.stationUuid}',
+      );
+      expect(item.title, 'Klassik Radio');
+    },
+  );
+
+  test('Nach Stopp folgt das Album einer Umbenennung', () async {
+    await player.playStation(a);
+    await settle();
+    await handler.stop();
+    await settle();
+    expect(handler.mediaItem.value!.album, 'N-JOY');
+
+    await customStations.setOverride(a.copyWith(name: 'Mein N-JOY'));
+    await settle();
+
+    expect(handler.mediaItem.value!.album, 'Mein N-JOY');
+    expect(handler.mediaItem.value!.displayTitle, 'Mein N-JOY');
   });
 
   test('playFromMediaId startet den passenden Sender direkt', () async {

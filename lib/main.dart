@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -17,21 +19,31 @@ import 'services/settings_service.dart';
 import 'services/sleep_timer_service.dart';
 import 'themes/theme_registry.dart';
 
+Future<void> _applyImmersiveMode() async {
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Color(0xFF111111),
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Unter Android im Vollbild starten: Status- und Navigationsleiste
   // ausblenden, damit das Cockpit die komplette Fläche nutzt.
+  // NICHT awaiten: Wird die Engine ohne Activity gestartet (Android Auto
+  // bindet nur den Media-Dienst), antwortet der System-Kanal nie und
+  // main() würde fuer immer haengen – runApp und AudioService.init
+  // wuerden nie erreicht. Fire-and-forget genuegt: Im Vordergrund wirkt
+  // es praktisch sofort, im Hintergrund bleibt die Future offen, bis
+  // eine Activity den Kanal beantwortet.
   if (defaultTargetPlatform == TargetPlatform.android) {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: Color(0xFF111111),
-        systemNavigationBarIconBrightness: Brightness.light,
-      ),
-    );
+    unawaited(_applyImmersiveMode());
   }
 
   MediaKit.ensureInitialized();

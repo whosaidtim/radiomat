@@ -115,40 +115,60 @@ class CustomStationsService extends ChangeNotifier {
     );
   }
 
-  /// Gibt den effektiven Namen für einen Sender zurück (Override > Original).
+  /// Effektive Werten-Priorität überall gleich: Überschreibung >
+  /// eigener Sender (aktuelle Liste) > übergebener Snapshot (z. B. in
+  /// Favoriten gespeicherte Kopie). Nur so wirken Umbenennungen und
+  /// Logo-Wechsel eines eigenen Senders auch in Favoriten und Android
+  /// Auto – der Snapshot dort bleibt sonst beim alten Namen stehen.
   String effectiveName(RadioStation station) {
     final override = _overrides[station.stationUuid];
     if (override != null && override.name.isNotEmpty) {
       return override.name;
     }
+    final own = getCustomStation(station.stationUuid);
+    if (own != null && own.name.isNotEmpty) {
+      return own.name;
+    }
     return station.name;
   }
 
-  /// Gibt das effektive Logo für einen Sender zurück (Override > Original).
+  /// Gibt das effektive Logo für einen Sender zurück (Override > eigener
+  /// Sender > Snapshot).
   String effectiveLogo(RadioStation station) {
     final override = _overrides[station.stationUuid];
     if (override != null && override.customLogoBase64.isNotEmpty) {
       return override.customLogoBase64;
     }
+    final own = getCustomStation(station.stationUuid);
+    if (own != null && own.customLogoBase64.isNotEmpty) {
+      return own.customLogoBase64;
+    }
     return station.customLogoBase64;
   }
 
-  /// Gibt das effektive favicon für einen Sender zurück (Override > Original).
+  /// Gibt das effektive favicon für einen Sender zurück (Override >
+  /// eigener Sender > Snapshot).
   String effectiveFavicon(RadioStation station) {
     final override = _overrides[station.stationUuid];
     if (override != null && override.favicon.isNotEmpty) {
       return override.favicon;
     }
+    final own = getCustomStation(station.stationUuid);
+    if (own != null && own.favicon.isNotEmpty) {
+      return own.favicon;
+    }
     return station.favicon;
   }
 
-  /// Gibt das effektive BorderRadius für einen Sender zurück (Override > Original).
+  /// Gibt das effektive BorderRadius für einen Sender zurück (Override >
+  /// eigener Sender > Snapshot).
   int effectiveBorderRadius(RadioStation station) {
     final override = _overrides[station.stationUuid];
     if (override != null) {
       return override.borderRadius;
     }
-    return station.borderRadius;
+    return getCustomStation(station.stationUuid)?.borderRadius ??
+        station.borderRadius;
   }
 
   /// Sender-spezifische Schreibweise: Überschreibung > eigener Sender >
