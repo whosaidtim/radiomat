@@ -17,7 +17,7 @@
         <!-- AudioServiceActivity bindet die MediaSession und leitet Medientasten
              sowie Android-Auto-Browser-Anfragen an audio_service weiter. -->
         <activity
-            android:name="com.ryanheise.audioservice.AudioServiceActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -32,6 +32,17 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- .radiomat-Backups aus Dateimanager/Downloads direkt mit
+                 Radiomat öffnen (erscheint im "Öffnen mit"-Chooser). -->
+            <intent-filter android:label="Radiomat Backup">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.radiomat"/>
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.radiomat"/>
+                <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.RADIOMAT"/>
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" android:pathPattern=".*\\.RADIOMAT"/>
             </intent-filter>
         </activity>
 

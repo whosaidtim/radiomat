@@ -126,7 +126,17 @@ Custom-Presets, alle Favoriten-Seiten, eigene Sender und Überschreibungen
 Theme sowie `settings` mit
 `displayConfig` (inklusive `radioTextCase`), `sleepTimerSeconds` und
 `showPlayerBar`. Ältere Versionen und alte Minuten-Werte des Sleep-Timers werden
-beim Import übernommen.
+beim Import übernommen. Unter Android ist Radiomat als Handler für
+`.radiomat`-Dateien registriert (VIEW-Intent mit `pathPattern` für
+`file`/`content`): Antippen im Dateimanager startet die App, die Datei wird
+an Dart übergeben (`MainActivity` → MethodChannel `backup_intent`,
+content://-URIs werden in den Cache kopiert) und der Import wird automatisch
+ausgeführt. Unter Linux greift dieselbe Logik
+über die MIME-Assoziation (`application/x-radiomat` aus `linux/radiomat.xml`,
+`MimeType=` in den .desktop-Dateien, DEB-Postinst aktualisiert die Datenbanken):
+Der Dateimanager startet die App mit der Datei als Argument; der Runner
+reicht sie über denselben `backup_intent`-Kanal an Dart weiter, und
+`HomeScreen` importiert automatisch.
 
 ## Plattformen
 

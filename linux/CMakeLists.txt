@@ -136,3 +136,7 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/radiomat-512.png"
   DESTINATION "${CMAKE_INSTALL_PREFIX}/share/icons/hicolor/512x512/apps"
   RENAME "de.whosaidtim.radiomat.png"
   COMPONENT Runtime)
+# MIME-Assoziation für .radiomat-Dateien (Dateimanager: „Öffnen mit Radiomat“)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/radiomat.xml"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/mime/packages"
+  COMPONENT Runtime)

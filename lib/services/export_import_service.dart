@@ -12,7 +12,10 @@ import 'custom_stations_service.dart';
 import 'favorites_service.dart';
 import 'logo_cache_service.dart';
 import 'settings_service.dart';
-import 'file_writer_io.dart';
+import 'file_writer_stub.dart' if (dart.library.io) 'file_writer_io.dart';
+export 'file_writer_stub.dart'
+    if (dart.library.io) 'file_writer_io.dart'
+    show executableArguments;
 import '../themes/theme_registry.dart';
 
 /// Service für den Export und Import von .radiomat-Dateien.
@@ -118,6 +121,22 @@ class ExportImportService {
       debugPrint('Import-Fehler: $e');
     }
     return null;
+  }
+
+  /// Findet eine .radiomat-Datei in den Startargumenten (Linux-Handler).
+  static String? backupPathFromArguments(List<String> args) {
+    for (final arg in args) {
+      if (arg.toLowerCase().endsWith('.radiomat')) return arg;
+    }
+    return null;
+  }
+
+  /// Lädt eine .radiomat-Datei von einem lokalen Pfad (z. B. per
+  /// Intent geöffnet) und gibt die geparsten Daten zurück.
+  static Future<RadiomatExport?> loadBackupFile(String path) async {
+    final raw = await readTextFile(path);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return parseImport(raw);
   }
 
   /// Wendet importierte Daten auf alle Services an.

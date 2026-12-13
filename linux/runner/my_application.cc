@@ -12,6 +12,27 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Beantwortet getInitialFilePath mit der per Argument geöffneten
+// .radiomat-Datei (oder null). Gleiche Semantik wie in MainActivity (Android).
+static void backup_method_call_cb(FlMethodChannel* channel,
+                                  FlMethodCall* method_call,
+                                  gpointer user_data) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (g_strcmp0(method, "getInitialFilePath") == 0) {
+    const gchar* path = static_cast<const gchar*>(user_data);
+    g_autoptr(GError) error = nullptr;
+    fl_method_call_respond_success(
+        method_call,
+        path != nullptr ? fl_value_new_string(path) : fl_value_new_null(),
+        &error);
+    if (error != nullptr) {
+      g_warning("Backup-Kanal: %s", error->message);
+    }
+  } else {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+  }
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -84,6 +105,29 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  // .radiomat-Datei aus den Startargumenten an Dart übergeben (gleicher
+  // Kanal wie unter Android). Dart liest sie in HomeScreen._consumeInitialBackup
+  // und importiert sie automatisch.
+  static gchar* backup_file_path = nullptr;
+  if (self->dart_entrypoint_arguments != nullptr) {
+    for (int i = 0; self->dart_entrypoint_arguments[i] != nullptr; i++) {
+      const gchar* arg = self->dart_entrypoint_arguments[i];
+      gsize len = strlen(arg);
+      if (len > 9 && g_ascii_strcasecmp(arg + len - 9, ".radiomat") == 0) {
+        backup_file_path = g_strdup(arg);
+        break;
+      }
+    }
+  }
+  if (backup_file_path != nullptr) {
+    FlMethodChannel* channel = fl_method_channel_new(
+        fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+        "de.whosaidtim.radiomat/backup_intent",
+        FL_METHOD_CODEC(fl_standard_method_codec_new()));
+    fl_method_channel_set_method_call_handler(
+        channel, backup_method_call_cb, backup_file_path, nullptr);
+  }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

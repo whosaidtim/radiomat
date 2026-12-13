@@ -1,8 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../services/ambient_provider.dart';
+import '../services/custom_stations_service.dart';
+import '../services/export_import_service.dart';
+import '../services/favorites_service.dart';
+import '../services/logo_cache_service.dart';
 import '../services/notification_service.dart';
 import '../services/radio_player_service.dart';
 import 'player_bar.dart';
@@ -35,6 +41,92 @@ class _HomeScreenState extends State<HomeScreen> {
   /// anzuzeigen.
   RadioPlayerService? _player;
   String? _lastStreamError;
+
+  /// Kanal der MainActivity für per VIEW-Intent geöffnete .radiomat-Dateien.
+  static const MethodChannel _backupChannel = MethodChannel(
+    'de.whosaidtim.radiomat/backup_intent',
+  );
+  bool _backupDialogOpen = false;
+  String? _lastBackupPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _backupChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onOpenBackup') {
+        final path = call.arguments as String?;
+        if (path != null) unawaited(_offerBackupImport(path));
+      }
+      return null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _consumeInitialBackup(),
+    );
+  }
+
+  Future<void> _consumeInitialBackup() async {
+    // Linux: Datei wurde per Desktop-Handler als Argument übergeben.
+    final fromArgs = ExportImportService.backupPathFromArguments(
+      executableArguments(),
+    );
+    if (fromArgs != null) {
+      unawaited(_offerBackupImport(fromArgs));
+      return;
+    }
+    try {
+      final path = await _backupChannel.invokeMethod<String>(
+        'getInitialFilePath',
+      );
+      if (path != null) unawaited(_offerBackupImport(path));
+    } on PlatformException {
+      // Kein Intent vorhanden (normaler Start) – ignorieren.
+    } on MissingPluginException {
+      // Keine Android-Activity (Desktop) – ignorieren.
+    }
+  }
+
+  /// Importiert eine per Intent/Argument geöffnete Backup-Datei automatisch.
+  Future<void> _offerBackupImport(String path) async {
+    if (!mounted || _backupDialogOpen || path == _lastBackupPath) return;
+    _lastBackupPath = path;
+    _backupDialogOpen = true;
+    try {
+      final data = await ExportImportService.loadBackupFile(path);
+      if (!mounted) return;
+      final notifications = context.read<NotificationService>();
+      if (data == null) {
+        notifications.show(
+          'Keine gültige Radiomat-Datei',
+          detail: 'Die Backup-Datei konnte nicht gelesen werden.',
+          type: RadiomatNotificationType.error,
+        );
+        return;
+      }
+      final ambient = context.read<AmbientProvider>();
+      final favoritesService = context.read<FavoritesService>();
+      final customStations = context.read<CustomStationsService>();
+      final logoCache = context.read<LogoCacheService>();
+      final settings = context.read<SettingsService>();
+      // Geöffnete Backup-Datei wird ohne Rückfrage importiert – genau
+      // dafür wurde sie geöffnet („Öffnen mit Radiomat“).
+      await ExportImportService.applyImport(
+        data,
+        ambient,
+        favoritesService,
+        customStationsService: customStations,
+        logoCacheService: logoCache,
+        settingsService: settings,
+      );
+      if (!mounted) return;
+      notifications.show(
+        'Backup importiert',
+        detail: 'Favoriten und Einstellungen wurden übernommen.',
+        type: RadiomatNotificationType.success,
+      );
+    } finally {
+      _backupDialogOpen = false;
+    }
+  }
 
   static const Duration _collapseDelay = Duration(seconds: 3);
 
@@ -83,6 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _backupChannel.setMethodCallHandler(null);
     _bottomBarCollapseTimer?.cancel();
     _player?.removeListener(_handlePlayerChanged);
     super.dispose();
